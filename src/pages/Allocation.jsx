@@ -3,11 +3,7 @@ import {
   Users,
   Search,
   Plus,
-  Trash2,
-  ArrowRightLeft,
   CheckCircle2,
-  AlertTriangle,
-  Building2,
   X,
   Lock,
   ArrowRight,
@@ -78,7 +74,6 @@ export const Allocation = ({ setActiveTab }) => {
     presentEmployees,
     isAttendanceSaved,
     allocateEmployee,
-    moveEmployeeColumn,
     deallocateEmployee,
     copyPreviousDayAllocation,
     employeeMap,
@@ -490,15 +485,6 @@ export const Allocation = ({ setActiveTab }) => {
                                     >
                                       <span>{emp.name}</span>
 
-                                      {/* Move to Col 2 */}
-                                      <button
-                                        onClick={() => moveEmployeeColumn(empId, loc.id, 'col2')}
-                                        className="text-slate-400 hover:text-[#002671] p-0.5 rounded-xs"
-                                        title="Move to Column 2"
-                                      >
-                                        <ArrowRightLeft className="w-2.5 h-2.5" />
-                                      </button>
-
                                       {/* Remove back to available */}
                                       <button
                                         onClick={() => deallocateEmployee(empId)}
@@ -568,15 +554,6 @@ export const Allocation = ({ setActiveTab }) => {
                                       title="Drag to reassign to another row or column"
                                     >
                                       <span>{emp.name}</span>
-
-                                      {/* Move to Col 1 */}
-                                      <button
-                                        onClick={() => moveEmployeeColumn(empId, loc.id, 'col1')}
-                                        className="text-slate-400 hover:text-[#002671] p-0.5 rounded-xs"
-                                        title="Move to Column 1"
-                                      >
-                                        <ArrowRightLeft className="w-2.5 h-2.5" />
-                                      </button>
 
                                       {/* Remove back to available */}
                                       <button
