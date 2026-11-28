@@ -8,23 +8,71 @@ import {
   CheckCircle2,
   AlertTriangle,
   Building2,
-  ChevronDown,
-  ChevronUp,
   X,
   Lock,
   ArrowRight,
-  Sparkles,
-  Layers,
   Copy,
+  GripVertical,
 } from 'lucide-react';
 import { useWorkforce } from '../context/WorkforceContext';
-import { formatDisplayDate, getWeekday } from '../utils/dateUtils';
+import { formatDisplayDate, getWeekday, getWeekdayHindi } from '../utils/dateUtils';
+
+// Helper to format Working Location labels exactly as in Daily Register
+const getRegisterLocationLabel = (loc) => {
+  switch (loc.id) {
+    case 'loc-01':
+      return 'Jr Canteen';
+    case 'loc-02':
+      return 'WM Canteen';
+    case 'loc-03':
+      return 'Gym+MC+WO';
+    case 'loc-04':
+      return 'Jr Block A';
+    case 'loc-05':
+      return 'B,C,D';
+    case 'loc-06':
+      return '5,6,7';
+    case 'loc-07':
+      return '8,9,10';
+    case 'loc-08':
+      return 'WM Block';
+    case 'loc-09':
+      return 'AM Block';
+    case 'loc-10':
+      return 'Ladies Block';
+    case 'loc-11':
+      return 'Sr Canteen';
+    case 'loc-12':
+      return 'Sr B 1, 2';
+    case 'loc-13':
+      return '3, 4';
+    case 'loc-14':
+      return '5, 6';
+    case 'loc-15':
+      return '7, 8';
+    case 'loc-16':
+      return '9, 11, 14';
+    case 'loc-17':
+      return 'Director';
+    case 'loc-18':
+      return 'Laundry';
+    case 'loc-19':
+      return 'Water Supply';
+    case 'loc-20':
+      return 'Garden';
+    case 'loc-21':
+      return 'General T & B';
+    case 'loc-22':
+      return 'Outside Work';
+    default:
+      return loc.displayName || loc.name;
+  }
+};
 
 export const Allocation = ({ setActiveTab }) => {
   const {
     selectedDate,
     locations,
-    locationGroups,
     allocations,
     unassignedEmployees,
     presentEmployees,
@@ -37,22 +85,14 @@ export const Allocation = ({ setActiveTab }) => {
   } = useWorkforce();
 
   const [searchEmployeeTerm, setSearchEmployeeTerm] = useState('');
-  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [selectedEmpForAssignment, setSelectedEmpForAssignment] = useState(null);
   const [quickAddModal, setQuickAddModal] = useState(null); // { locationId, column: 'col1' | 'col2' }
   const [copyStatusMsg, setCopyStatusMsg] = useState(null);
 
-  // Group locations by their respective 7 categories
-  const groupedLocations = useMemo(() => {
-    const groups = {};
-    locationGroups.forEach((grp) => {
-      groups[grp.id] = {
-        group: grp,
-        locations: locations.filter((loc) => loc.groupId === grp.id),
-      };
-    });
-    return groups;
-  }, [locations, locationGroups]);
+  // Drag and drop visual feedback states
+  const [dragOverCell, setDragOverCell] = useState(null); // { locId, col }
+  const [dragOverAvailable, setDragOverAvailable] = useState(false);
+  const [isDraggingEmpId, setIsDraggingEmpId] = useState(null);
 
   // Filter available unassigned employees
   const filteredAvailable = useMemo(() => {
@@ -63,30 +103,61 @@ export const Allocation = ({ setActiveTab }) => {
     );
   }, [unassignedEmployees, searchEmployeeTerm]);
 
-  // Toggle group collapse
-  const toggleGroup = (groupId) => {
-    setCollapsedGroups((prev) => ({
-      ...prev,
-      [groupId]: !prev[groupId],
-    }));
-  };
-
-  // Drag and drop handlers using HTML5 native drag (lightweight, zero bundle lag, highly responsive)
+  // Drag handlers
   const handleDragStart = (e, empId) => {
+    setIsDraggingEmpId(empId);
     e.dataTransfer.setData('text/plain', empId);
     e.dataTransfer.effectAllowed = 'move';
   };
 
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
+  const handleDragEnd = () => {
+    setIsDraggingEmpId(null);
+    setDragOverCell(null);
+    setDragOverAvailable(false);
   };
 
-  const handleDrop = (e, locationId, column) => {
+  const handleDragOverCell = (e, locId, col) => {
     e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverCell?.locId !== locId || dragOverCell?.col !== col) {
+      setDragOverCell({ locId, col });
+    }
+  };
+
+  const handleDragLeaveCell = (e, locId, col) => {
+    if (dragOverCell?.locId === locId && dragOverCell?.col === col) {
+      setDragOverCell(null);
+    }
+  };
+
+  const handleDropCell = (e, locationId, column) => {
+    e.preventDefault();
+    setDragOverCell(null);
+    setIsDraggingEmpId(null);
     const empId = e.dataTransfer.getData('text/plain');
     if (empId) {
       allocateEmployee(empId, locationId, column);
+    }
+  };
+
+  // Dropping an employee back into the Available Staff list unallocates them
+  const handleDragOverAvailableList = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!dragOverAvailable) setDragOverAvailable(true);
+  };
+
+  const handleDragLeaveAvailableList = () => {
+    setDragOverAvailable(false);
+  };
+
+  const handleDropAvailableList = (e) => {
+    e.preventDefault();
+    setDragOverAvailable(false);
+    setIsDraggingEmpId(null);
+    const empId = e.dataTransfer.getData('text/plain');
+    if (empId) {
+      deallocateEmployee(empId);
     }
   };
 
@@ -126,19 +197,19 @@ export const Allocation = ({ setActiveTab }) => {
   }
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto pb-20">
-      {/* Top Controls Header */}
-      <div className="bg-white rounded-xl border border-[#D8E0EF] p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-4 max-w-7xl mx-auto pb-20">
+      {/* Top Header & Actions */}
+      <div className="bg-white rounded-xl border border-[#D8E0EF] p-3.5 sm:p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-[#002671] uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-[10px] font-bold text-[#002671] uppercase tracking-wider mb-0.5">
             <span>Workforce Management</span>
             <span>•</span>
-            <span>Step 2: 2-Column Allocation</span>
+            <span>Interactive Allocation Register</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#17233D] tracking-tight">
+          <h1 className="text-lg sm:text-xl font-black text-[#17233D] tracking-tight">
             Location Workforce Allocation
           </h1>
-          <p className="text-xs sm:text-sm text-[#667085] mt-0.5">
+          <p className="text-xs text-[#667085]">
             Operating date:{' '}
             <strong className="text-[#17233D]">{formatDisplayDate(selectedDate)}</strong> ({getWeekday(selectedDate)})
           </p>
@@ -148,7 +219,7 @@ export const Allocation = ({ setActiveTab }) => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleCopyPrevDay}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#D8E0EF] bg-white text-xs font-bold text-[#002671] hover:bg-[#EAF0FA] transition-colors shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8E0EF] bg-white text-xs font-bold text-[#002671] hover:bg-[#EAF0FA] transition-colors shadow-2xs"
             title="Copy previous day allocation for currently present employees"
           >
             <Copy className="w-3.5 h-3.5 text-[#002671]" />
@@ -156,17 +227,17 @@ export const Allocation = ({ setActiveTab }) => {
           </button>
           <button
             onClick={() => setActiveTab('register')}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#002671] text-white text-xs font-bold hover:bg-blue-900 transition-colors shadow-xs"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#002671] text-white text-xs font-bold hover:bg-blue-900 transition-colors shadow-xs"
           >
-            <span>Preview Daily Register</span>
-            <ArrowRight className="w-4 h-4" />
+            <span>View Final Register</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
       {copyStatusMsg && (
         <div
-          className={`p-3 rounded-lg text-xs font-bold ${
+          className={`p-2.5 rounded-lg text-xs font-bold ${
             copyStatusMsg.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
               : 'bg-red-50 text-red-800 border border-red-300'
@@ -176,11 +247,22 @@ export const Allocation = ({ setActiveTab }) => {
         </div>
       )}
 
-      {/* Main 2-Panel Layout: Available Employees (Left) & Locations (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* LEFT PANEL: AVAILABLE PRESENT EMPLOYEES (Sticky on Desktop) */}
+      {/* Main 2-Panel Layout: Available Staff (Left) & Register Page (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* =========================================================================
+            LEFT PANEL: AVAILABLE PRESENT STAFF (PRESERVED EXACTLY AS DISPLAYED)
+            ========================================================================= */}
         <div className="lg:col-span-4 space-y-3">
-          <div className="bg-white rounded-xl border border-[#D8E0EF] shadow-xs overflow-hidden sticky top-20">
+          <div
+            onDragOver={handleDragOverAvailableList}
+            onDragLeave={handleDragLeaveAvailableList}
+            onDrop={handleDropAvailableList}
+            className={`bg-white rounded-xl border transition-all shadow-xs overflow-hidden sticky top-20 ${
+              dragOverAvailable
+                ? 'border-[#002671] ring-2 ring-blue-300 bg-blue-50/20'
+                : 'border-[#D8E0EF]'
+            }`}
+          >
             {/* Panel Title */}
             <div className="p-3.5 bg-[#FAFBFD] border-b border-[#D8E0EF] flex items-center justify-between">
               <div>
@@ -231,245 +313,307 @@ export const Allocation = ({ setActiveTab }) => {
                   )}
                 </div>
               ) : (
-                filteredAvailable.map((emp) => (
-                  <div
-                    key={emp.id}
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, emp.id)}
-                    onClick={() => setSelectedEmpForAssignment(emp)}
-                    className="p-2 rounded-lg border border-[#D8E0EF] bg-[#F4F7FC] hover:bg-white hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all flex items-center justify-between group shadow-2xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] font-bold text-[#002671] bg-[#EAF0FA] px-1.5 py-0.5 rounded-xs">
-                        {emp.id}
-                      </span>
-                      <span className="text-xs font-semibold text-[#17233D] group-hover:text-[#002671]">
-                        {emp.name}
-                      </span>
-                    </div>
-
-                    {/* Mobile Tap-to-assign prompt */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedEmpForAssignment(emp);
-                      }}
-                      className="text-[10px] font-bold text-[#002671] hover:underline bg-white px-2 py-0.5 rounded-sm border border-[#D8E0EF]"
+                filteredAvailable.map((emp) => {
+                  const isCurrentDrag = isDraggingEmpId === emp.id;
+                  return (
+                    <div
+                      key={emp.id}
+                      draggable
+                      onDragStart={(e) => handleDragStart(e, emp.id)}
+                      onDragEnd={handleDragEnd}
+                      onClick={() => setSelectedEmpForAssignment(emp)}
+                      className={`p-2 rounded-lg border bg-[#F4F7FC] hover:bg-white hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all flex items-center justify-between group shadow-2xs ${
+                        isCurrentDrag
+                          ? 'opacity-40 border-dashed border-[#002671]'
+                          : 'border-[#D8E0EF]'
+                      }`}
                     >
-                      Assign
-                    </button>
-                  </div>
-                ))
+                      <div className="flex items-center gap-2">
+                        <GripVertical className="w-3 h-3 text-slate-400 group-hover:text-[#002671]" />
+                        <span className="font-mono text-[10px] font-bold text-[#002671] bg-[#EAF0FA] px-1.5 py-0.5 rounded-xs">
+                          {emp.id}
+                        </span>
+                        <span className="text-xs font-semibold text-[#17233D] group-hover:text-[#002671]">
+                          {emp.name}
+                        </span>
+                      </div>
+
+                      {/* Mobile Tap-to-assign prompt */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedEmpForAssignment(emp);
+                        }}
+                        className="text-[10px] font-bold text-[#002671] hover:underline bg-white px-2 py-0.5 rounded-sm border border-[#D8E0EF]"
+                      >
+                        Assign
+                      </button>
+                    </div>
+                  );
+                })
               )}
             </div>
 
             <div className="p-2 bg-[#F4F7FC] border-t border-[#D8E0EF] text-[10px] text-[#667085] text-center">
-              💡 Drag to location column or tap "Assign"
+              💡 Drag to Register row or tap "Assign"
             </div>
           </div>
         </div>
 
-        {/* RIGHT PANEL: 22 WORKING LOCATIONS WITH TWO COLUMNS */}
-        <div className="lg:col-span-8 space-y-5">
-          {Object.entries(groupedLocations).map(([groupId, { group, locations: locList }]) => {
-            const isCollapsed = collapsedGroups[groupId];
-            const groupStaffCount = locList.reduce((sum, loc) => {
-              const a = allocations[loc.id] || { col1: [], col2: [] };
-              return sum + (a.col1 || []).length + (a.col2 || []).length;
-            }, 0);
-
-            return (
-              <div
-                key={groupId}
-                className="bg-white rounded-xl border border-[#D8E0EF] shadow-xs overflow-hidden"
-              >
-                {/* Group Header Banner */}
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(groupId)}
-                  className="w-full px-4 py-3 bg-[#FAFBFD] border-b border-[#D8E0EF] flex items-center justify-between text-left hover:bg-[#F0F4FC] transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Building2 className="w-4 h-4 text-[#002671]" />
-                    <div>
-                      <h3 className="font-black text-xs uppercase tracking-wider text-[#002671]">
-                        {group.name}
-                      </h3>
-                      <span className="text-[11px] text-[#667085]">
-                        {locList.length} Location{locList.length > 1 ? 's' : ''} • {groupStaffCount} Assigned
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold bg-[#EAF0FA] text-[#002671] px-2 py-0.5 rounded-full">
-                      {groupStaffCount}
-                    </span>
-                    {isCollapsed ? (
-                      <ChevronDown className="w-4 h-4 text-[#667085]" />
-                    ) : (
-                      <ChevronUp className="w-4 h-4 text-[#667085]" />
-                    )}
-                  </div>
-                </button>
-
-                {/* Locations in this Group */}
-                {!isCollapsed && (
-                  <div className="divide-y divide-[#EAF0FA]">
-                    {locList.map((loc) => {
-                      const assignment = allocations[loc.id] || { col1: [], col2: [] };
-                      const col1List = assignment.col1 || [];
-                      const col2List = assignment.col2 || [];
-                      const totalAssigned = col1List.length + col2List.length;
-
-                      return (
-                        <div key={loc.id} className="p-3 sm:p-4 hover:bg-[#FCFDFF] transition-colors">
-                          {/* Location Header */}
-                          <div className="flex items-center justify-between mb-2.5">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-black text-[#17233D]">
-                                {loc.name}
-                              </span>
-                              {loc.capacity && (
-                                <span className="text-[10px] text-[#667085] bg-slate-100 px-1.5 py-0.5 rounded-sm">
-                                  Cap: {loc.capacity}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[11px] font-bold text-[#002671] bg-[#EAF0FA] px-2 py-0.5 rounded-full">
-                              Total: {totalAssigned} staff
-                            </span>
-                          </div>
-
-                          {/* EXACT TWO EMPLOYEE COLUMNS PER LOCATION */}
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {/* COLUMN 1 */}
-                            <div
-                              onDragOver={handleDragOver}
-                              onDrop={(e) => handleDrop(e, loc.id, 'col1')}
-                              className="rounded-lg border border-[#D8E0EF] bg-[#F8FAFC] p-2.5 flex flex-col justify-between min-h-[90px] hover:border-[#002671]/60 transition-colors"
-                            >
-                              <div>
-                                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#002671]">
-                                    Column 1 ({col1List.length})
-                                  </span>
-                                  <button
-                                    onClick={() => setQuickAddModal({ locationId: loc.id, column: 'col1' })}
-                                    className="text-[10px] font-bold text-[#002671] hover:underline flex items-center gap-0.5"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                    <span>Add</span>
-                                  </button>
-                                </div>
-
-                                {/* Names in Column 1 */}
-                                <div className="flex flex-wrap gap-1.5">
-                                  {col1List.length === 0 ? (
-                                    <span className="text-[11px] text-slate-400 italic">
-                                      Drop employee here
-                                    </span>
-                                  ) : (
-                                    col1List.map((empId) => {
-                                      const emp = employeeMap.get(empId);
-                                      if (!emp) return null;
-                                      return (
-                                        <div
-                                          key={empId}
-                                          className="inline-flex items-center gap-1 bg-white border border-[#D8E0EF] text-[#17233D] text-[11px] font-medium px-2 py-0.5 rounded-md shadow-2xs group"
-                                        >
-                                          <span>{emp.name}</span>
-                                          {/* Move to Col 2 */}
-                                          <button
-                                            onClick={() => moveEmployeeColumn(empId, loc.id, 'col2')}
-                                            className="text-slate-400 hover:text-[#002671] p-0.5"
-                                            title="Move to Column 2"
-                                          >
-                                            <ArrowRightLeft className="w-2.5 h-2.5" />
-                                          </button>
-                                          {/* Remove */}
-                                          <button
-                                            onClick={() => deallocateEmployee(empId)}
-                                            className="text-slate-400 hover:text-[#F04424] p-0.5"
-                                            title="Remove back to available"
-                                          >
-                                            <X className="w-2.5 h-2.5" />
-                                          </button>
-                                        </div>
-                                      );
-                                    })
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* COLUMN 2 */}
-                            <div
-                              onDragOver={handleDragOver}
-                              onDrop={(e) => handleDrop(e, loc.id, 'col2')}
-                              className="rounded-lg border border-[#D8E0EF] bg-[#F8FAFC] p-2.5 flex flex-col justify-between min-h-[90px] hover:border-[#F04424]/60 transition-colors"
-                            >
-                              <div>
-                                <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-200">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#F04424]">
-                                    Column 2 ({col2List.length})
-                                  </span>
-                                  <button
-                                    onClick={() => setQuickAddModal({ locationId: loc.id, column: 'col2' })}
-                                    className="text-[10px] font-bold text-[#F04424] hover:underline flex items-center gap-0.5"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                    <span>Add</span>
-                                  </button>
-                                </div>
-
-                                {/* Names in Column 2 */}
-                                <div className="flex flex-wrap gap-1.5">
-                                  {col2List.length === 0 ? (
-                                    <span className="text-[11px] text-slate-400 italic">
-                                      Drop employee here
-                                    </span>
-                                  ) : (
-                                    col2List.map((empId) => {
-                                      const emp = employeeMap.get(empId);
-                                      if (!emp) return null;
-                                      return (
-                                        <div
-                                          key={empId}
-                                          className="inline-flex items-center gap-1 bg-white border border-[#D8E0EF] text-[#17233D] text-[11px] font-medium px-2 py-0.5 rounded-md shadow-2xs group"
-                                        >
-                                          <span>{emp.name}</span>
-                                          {/* Move to Col 1 */}
-                                          <button
-                                            onClick={() => moveEmployeeColumn(empId, loc.id, 'col1')}
-                                            className="text-slate-400 hover:text-[#002671] p-0.5"
-                                            title="Move to Column 1"
-                                          >
-                                            <ArrowRightLeft className="w-2.5 h-2.5" />
-                                          </button>
-                                          {/* Remove */}
-                                          <button
-                                            onClick={() => deallocateEmployee(empId)}
-                                            className="text-slate-400 hover:text-[#F04424] p-0.5"
-                                            title="Remove back to available"
-                                          >
-                                            <X className="w-2.5 h-2.5" />
-                                          </button>
-                                        </div>
-                                      );
-                                    })
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+        {/* =========================================================================
+            RIGHT PANEL: REGISTER PAGE LAYOUT (INTERACTIVE REGISTER)
+            ========================================================================= */}
+        <div className="lg:col-span-8 space-y-3">
+          <div className="bg-white rounded-xl border border-[#374151] p-4 sm:p-5 shadow-xs overflow-hidden">
+            {/* Minimal Date & Day Register Header */}
+            <div className="border-b-2 border-slate-800 pb-2 mb-3 flex items-baseline justify-between">
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-base sm:text-lg font-bold font-mono tracking-wider text-slate-900">
+                  {formatDisplayDate(selectedDate)}
+                </span>
+                <span className="text-xs sm:text-sm font-semibold text-[#002671]">
+                  {getWeekday(selectedDate)}
+                </span>
+                <span className="text-[11px] font-medium text-slate-600">
+                  {getWeekdayHindi(selectedDate)}
+                </span>
               </div>
-            );
-          })}
+
+              <div className="text-right">
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#002671]">
+                  MAA BAMLESHWARI ENTERPRISES
+                </span>
+              </div>
+            </div>
+
+            {/* Instruction banner for drag and drop */}
+            <div className="mb-3 px-3 py-1.5 bg-[#EAF0FA] border border-[#D8E0EF] rounded-md text-[11px] text-[#002671] flex items-center justify-between">
+              <span>
+                👉 <strong>Drag & Drop staff</strong> into any row or column. Reassign by dragging between locations or click <strong>⇄</strong> to switch columns.
+              </span>
+            </div>
+
+            {/* The Register Table */}
+            <div className="overflow-x-auto">
+              <table className="register-table w-full">
+                <thead>
+                  <tr>
+                    <th
+                      className="register-header-cell text-left whitespace-nowrap bg-slate-100"
+                      style={{ width: '24%' }}
+                    >
+                      Working Location
+                    </th>
+                    <th
+                      className="register-header-cell text-left bg-slate-100"
+                      style={{ width: '46%' }}
+                    >
+                      {/* Blank Column 2 Heading as per specification */}
+                    </th>
+                    <th
+                      className="register-header-cell text-left bg-slate-100"
+                      style={{ width: '30%' }}
+                    >
+                      {/* Blank Column 3 Heading as per specification */}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {locations.map((loc) => {
+                    const assignment = allocations[loc.id] || { col1: [], col2: [] };
+                    const col1List = assignment.col1 || [];
+                    const col2List = assignment.col2 || [];
+                    const totalAssigned = col1List.length + col2List.length;
+
+                    const locationLabel = getRegisterLocationLabel(loc);
+
+                    const isOverCol1 = dragOverCell?.locId === loc.id && dragOverCell?.col === 'col1';
+                    const isOverCol2 = dragOverCell?.locId === loc.id && dragOverCell?.col === 'col2';
+
+                    return (
+                      <tr key={loc.id} className="register-row group/row">
+                        {/* COLUMN 1: WORKING LOCATION (Single line label) */}
+                        <td className="font-semibold text-slate-900 border border-slate-700 bg-slate-50/70 align-middle text-[11px] sm:text-xs whitespace-nowrap py-1.5 px-2.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span>{locationLabel}</span>
+                            {totalAssigned > 0 && (
+                              <span className="text-[10px] font-bold text-[#002671] bg-white border border-[#D8E0EF] px-1 rounded-xs">
+                                {totalAssigned}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* COLUMN 2: BLANK HEADING COLUMN (Group 1 Droppable Target) */}
+                        <td
+                          onDragOver={(e) => handleDragOverCell(e, loc.id, 'col1')}
+                          onDragLeave={(e) => handleDragLeaveCell(e, loc.id, 'col1')}
+                          onDrop={(e) => handleDropCell(e, loc.id, 'col1')}
+                          className={`border border-slate-700 align-top text-[11px] sm:text-xs leading-tight py-1.5 px-2 transition-all min-h-[38px] ${
+                            isOverCol1
+                              ? 'bg-blue-100/80 ring-2 ring-inset ring-[#002671]'
+                              : 'bg-white hover:bg-slate-50/80'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
+                            {col1List.length === 0 ? (
+                              <div className="flex items-center justify-between w-full">
+                                <span className="text-slate-300 text-[10px] italic select-none">
+                                  {isOverCol1 ? 'Release to drop staff here' : '—'}
+                                </span>
+                                <button
+                                  onClick={() => setQuickAddModal({ locationId: loc.id, column: 'col1' })}
+                                  className="opacity-0 group-hover/row:opacity-100 text-[10px] text-[#002671] hover:underline flex items-center gap-0.5 bg-[#EAF0FA] px-1.5 py-0.5 rounded-xs"
+                                  title="Add staff to Column 1"
+                                >
+                                  <Plus className="w-2.5 h-2.5" />
+                                  <span>Add</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                {col1List.map((empId) => {
+                                  const emp = employeeMap.get(empId);
+                                  if (!emp) return null;
+                                  const isBeingDragged = isDraggingEmpId === empId;
+
+                                  return (
+                                    <div
+                                      key={empId}
+                                      draggable
+                                      onDragStart={(e) => handleDragStart(e, empId)}
+                                      onDragEnd={handleDragEnd}
+                                      className={`inline-flex items-center gap-1 bg-white border border-slate-300 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all ${
+                                        isBeingDragged ? 'opacity-40 border-dashed border-[#002671]' : ''
+                                      }`}
+                                      title="Drag to reassign to another row or column"
+                                    >
+                                      <span>{emp.name}</span>
+
+                                      {/* Move to Col 2 */}
+                                      <button
+                                        onClick={() => moveEmployeeColumn(empId, loc.id, 'col2')}
+                                        className="text-slate-400 hover:text-[#002671] p-0.5 rounded-xs"
+                                        title="Move to Column 2"
+                                      >
+                                        <ArrowRightLeft className="w-2.5 h-2.5" />
+                                      </button>
+
+                                      {/* Remove back to available */}
+                                      <button
+                                        onClick={() => deallocateEmployee(empId)}
+                                        className="text-slate-400 hover:text-[#F04424] p-0.5 rounded-xs"
+                                        title="Remove staff back to available"
+                                      >
+                                        <X className="w-2.5 h-2.5" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+
+                                <button
+                                  onClick={() => setQuickAddModal({ locationId: loc.id, column: 'col1' })}
+                                  className="opacity-0 group-hover/row:opacity-100 text-[10px] text-[#002671] hover:underline p-0.5 rounded-xs ml-auto"
+                                  title="Add staff to this column"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* COLUMN 3: BLANK HEADING COLUMN (Group 2 Droppable Target) */}
+                        <td
+                          onDragOver={(e) => handleDragOverCell(e, loc.id, 'col2')}
+                          onDragLeave={(e) => handleDragLeaveCell(e, loc.id, 'col2')}
+                          onDrop={(e) => handleDropCell(e, loc.id, 'col2')}
+                          className={`border border-slate-700 align-top text-[11px] sm:text-xs leading-tight py-1.5 px-2 transition-all min-h-[38px] ${
+                            isOverCol2
+                              ? 'bg-blue-100/80 ring-2 ring-inset ring-[#002671]'
+                              : 'bg-slate-50/40 hover:bg-slate-50/90'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
+                            {col2List.length === 0 ? (
+                              <div className="flex items-center justify-between w-full">
+                                <span className="text-slate-300 text-[10px] italic select-none">
+                                  {isOverCol2 ? 'Release to drop staff here' : '—'}
+                                </span>
+                                <button
+                                  onClick={() => setQuickAddModal({ locationId: loc.id, column: 'col2' })}
+                                  className="opacity-0 group-hover/row:opacity-100 text-[10px] text-[#002671] hover:underline flex items-center gap-0.5 bg-[#EAF0FA] px-1.5 py-0.5 rounded-xs"
+                                  title="Add staff to Column 2"
+                                >
+                                  <Plus className="w-2.5 h-2.5" />
+                                  <span>Add</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                {col2List.map((empId) => {
+                                  const emp = employeeMap.get(empId);
+                                  if (!emp) return null;
+                                  const isBeingDragged = isDraggingEmpId === empId;
+
+                                  return (
+                                    <div
+                                      key={empId}
+                                      draggable
+                                      onDragStart={(e) => handleDragStart(e, empId)}
+                                      onDragEnd={handleDragEnd}
+                                      className={`inline-flex items-center gap-1 bg-white border border-slate-300 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all ${
+                                        isBeingDragged ? 'opacity-40 border-dashed border-[#002671]' : ''
+                                      }`}
+                                      title="Drag to reassign to another row or column"
+                                    >
+                                      <span>{emp.name}</span>
+
+                                      {/* Move to Col 1 */}
+                                      <button
+                                        onClick={() => moveEmployeeColumn(empId, loc.id, 'col1')}
+                                        className="text-slate-400 hover:text-[#002671] p-0.5 rounded-xs"
+                                        title="Move to Column 1"
+                                      >
+                                        <ArrowRightLeft className="w-2.5 h-2.5" />
+                                      </button>
+
+                                      {/* Remove back to available */}
+                                      <button
+                                        onClick={() => deallocateEmployee(empId)}
+                                        className="text-slate-400 hover:text-[#F04424] p-0.5 rounded-xs"
+                                        title="Remove staff back to available"
+                                      >
+                                        <X className="w-2.5 h-2.5" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+
+                                <button
+                                  onClick={() => setQuickAddModal({ locationId: loc.id, column: 'col2' })}
+                                  className="opacity-0 group-hover/row:opacity-100 text-[10px] text-[#002671] hover:underline p-0.5 rounded-xs ml-auto"
+                                  title="Add staff to this column"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Register Footer */}
+            <div className="mt-3 pt-2 border-t border-slate-300 flex items-center justify-between text-[10px] text-slate-500">
+              <span>Verified & Prepared By: <strong>Maa Bamleshwari Enterprises</strong></span>
+              <span>All changes auto-saved to database</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -498,10 +642,7 @@ export const Allocation = ({ setActiveTab }) => {
               {locations.map((loc) => (
                 <div key={loc.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] text-[#667085] uppercase font-bold block">
-                      {loc.groupName}
-                    </span>
-                    <span className="font-bold text-[#17233D]">{loc.name}</span>
+                    <span className="font-bold text-[#17233D]">{getRegisterLocationLabel(loc)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
@@ -540,7 +681,7 @@ export const Allocation = ({ setActiveTab }) => {
                   Select Staff to Add
                 </span>
                 <h3 className="text-sm font-bold">
-                  {locations.find((l) => l.id === quickAddModal.locationId)?.name} —{' '}
+                  {getRegisterLocationLabel(locations.find((l) => l.id === quickAddModal.locationId) || { name: '' })} —{' '}
                   {quickAddModal.column === 'col1' ? 'Column 1' : 'Column 2'}
                 </h3>
               </div>
@@ -584,4 +725,3 @@ export const Allocation = ({ setActiveTab }) => {
     </div>
   );
 };
-
