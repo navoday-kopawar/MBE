@@ -264,3 +264,4 @@ export const DailyHistory = ({ setActiveTab }) => {
     </div>
   );
 };
+

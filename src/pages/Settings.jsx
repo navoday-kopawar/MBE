@@ -286,3 +286,4 @@ export const Settings = () => {
     </div>
   );
 };
+

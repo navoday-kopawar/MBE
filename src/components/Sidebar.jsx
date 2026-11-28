@@ -137,3 +137,4 @@ export const Sidebar = ({ activeTab, setActiveTab }) => {
     </aside>
   );
 };
+

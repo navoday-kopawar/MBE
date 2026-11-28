@@ -48,3 +48,4 @@ export const getPreviousDateString = (dateStr) => {
   const prevD = String(date.getDate()).padStart(2, '0');
   return `${prevY}-${prevM}-${prevD}`;
 };
+

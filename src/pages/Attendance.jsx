@@ -395,3 +395,4 @@ export const Attendance = ({ setActiveTab }) => {
     </div>
   );
 };
+

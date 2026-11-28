@@ -584,3 +584,4 @@ export const Allocation = ({ setActiveTab }) => {
     </div>
   );
 };
+
