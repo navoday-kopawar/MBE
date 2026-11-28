@@ -52,13 +52,20 @@ body {
   border: 1.5px solid #2d3748;
 }
 
-.register-table th,
+.register-table th {
+  border: 1px solid #4a5568;
+  padding: 4px 6px;
+  vertical-align: middle;
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
 .register-table td {
   border: 1px solid #4a5568;
-  padding: 8px 12px;
+  padding: 3px 6px;
   vertical-align: top;
-  font-size: 0.95rem;
-  line-height: 1.45;
+  font-size: 0.75rem;
+  line-height: 1.25;
 }
 
 .register-header-cell {
@@ -67,7 +74,6 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.85rem;
 }
 
 .register-row:nth-child(even) {
@@ -78,31 +84,58 @@ body {
   background-color: #f0f4fc;
 }
 
-/* Print Styles */
+/* Print Styles optimized for single A4 page fit */
 @media print {
-  body {
+  @page {
+    size: A4 portrait;
+    margin: 4mm 5mm;
+  }
+
+  html, body {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
+
   .no-print {
     display: none !important;
   }
+
   .notebook-sheet {
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
     margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    page-break-inside: avoid !important;
   }
+
   .register-table {
     border: 1.5px solid #000000 !important;
-    page-break-inside: auto;
+    page-break-inside: avoid !important;
+    width: 100% !important;
   }
+
+  .register-table th,
+  .register-table td {
+    padding: 2.2px 4px !important;
+    font-size: 9px !important;
+    line-height: 1.15 !important;
+    border: 0.75px solid #333333 !important;
+  }
+
   .register-row {
-    page-break-inside: avoid;
-    page-break-after: auto;
+    page-break-inside: avoid !important;
+    page-break-after: auto !important;
   }
+
   thead {
     display: table-header-group;
   }
 }
-

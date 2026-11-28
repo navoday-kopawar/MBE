@@ -4,16 +4,64 @@ import {
   Download,
   FileSpreadsheet,
   Edit3,
-  Calendar,
-  Layers,
-  CheckCircle,
   Eye,
-  FileText,
 } from 'lucide-react';
 import { useWorkforce } from '../context/WorkforceContext';
 import { formatDisplayDate, getWeekday, getWeekdayHindi } from '../utils/dateUtils';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
+
+// Mapping helper to ensure single-line working location names according to specification
+const getRegisterLocationLabel = (loc) => {
+  switch (loc.id) {
+    case 'loc-01':
+      return 'Jr Canteen';
+    case 'loc-02':
+      return 'WM Canteen';
+    case 'loc-03':
+      return 'Gym+MC+WO';
+    case 'loc-04':
+      return 'Jr Block A';
+    case 'loc-05':
+      return 'B,C,D';
+    case 'loc-06':
+      return '5,6,7';
+    case 'loc-07':
+      return '8,9,10';
+    case 'loc-08':
+      return 'WM Block';
+    case 'loc-09':
+      return 'AM Block';
+    case 'loc-10':
+      return 'Ladies Block';
+    case 'loc-11':
+      return 'Sr Canteen';
+    case 'loc-12':
+      return 'Sr B 1, 2';
+    case 'loc-13':
+      return '3, 4';
+    case 'loc-14':
+      return '5, 6';
+    case 'loc-15':
+      return '7, 8';
+    case 'loc-16':
+      return '9, 11, 14';
+    case 'loc-17':
+      return 'Director';
+    case 'loc-18':
+      return 'Laundry';
+    case 'loc-19':
+      return 'Water Supply';
+    case 'loc-20':
+      return 'Garden';
+    case 'loc-21':
+      return 'General T & B';
+    case 'loc-22':
+      return 'Outside Work';
+    default:
+      return loc.displayName || loc.name;
+  }
+};
 
 export const DailyRegister = ({ setActiveTab }) => {
   const {
@@ -23,7 +71,6 @@ export const DailyRegister = ({ setActiveTab }) => {
     employeeMap,
     isAttendanceSaved,
     unassignedEmployees,
-    presentEmployees,
   } = useWorkforce();
 
   const registerPrintRef = useRef(null);
@@ -35,7 +82,7 @@ export const DailyRegister = ({ setActiveTab }) => {
     window.print();
   };
 
-  // PDF Export Handler using html2canvas and jsPDF (A4 Portrait/Landscape)
+  // PDF Export Handler scaled strictly to fit 1 single A4 page
   const handleExportPDF = async () => {
     if (!registerPrintRef.current) return;
     setIsExportingPDF(true);
@@ -49,30 +96,35 @@ export const DailyRegister = ({ setActiveTab }) => {
         backgroundColor: '#ffffff',
       });
 
-      const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
         format: 'a4',
       });
 
-      const imgWidth = 210; // A4 portrait width in mm
-      const pageHeight = 297; // A4 portrait height in mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      let heightLeft = imgHeight;
-      let position = 0;
+      const pageWidth = 210;
+      const pageHeight = 297;
+      const marginX = 5;
+      const marginY = 5;
+      const printableWidth = pageWidth - marginX * 2; // 200mm
+      const printableHeight = pageHeight - marginY * 2; // 287mm
 
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
+      let imgWidth = printableWidth;
+      let imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-      while (heightLeft > 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
-        heightLeft -= pageHeight;
+      // Fit strictly within 1 page if height exceeds printable height
+      if (imgHeight > printableHeight) {
+        const ratio = printableHeight / imgHeight;
+        imgHeight = printableHeight;
+        imgWidth = imgWidth * ratio;
       }
 
-      pdf.save(`MBE_Workforce_Register_${selectedDate}.pdf`);
+      const imgData = canvas.toDataURL('image/png');
+      const posX = marginX + (printableWidth - imgWidth) / 2;
+      const posY = marginY;
+
+      pdf.addImage(imgData, 'PNG', posX, posY, imgWidth, imgHeight);
+      pdf.save(`MBE_Register_${selectedDate}.pdf`);
     } catch (err) {
       console.error('Failed to export PDF:', err);
       alert('Could not generate PDF. Please use Print -> Save as PDF.');
@@ -83,7 +135,7 @@ export const DailyRegister = ({ setActiveTab }) => {
 
   // CSV Export Handler
   const handleExportCSV = () => {
-    const headers = ['Sr No', 'Working Location', 'Category', 'Employee Group 1 (Col 1)', 'Employee Group 2 (Col 2)', 'Total Staff'];
+    const headers = ['Sr No', 'Working Location', 'Employee Group 1', 'Employee Group 2', 'Total Staff'];
     const rows = locations.map((loc, idx) => {
       const assignment = allocations[loc.id] || { col1: [], col2: [] };
       const col1Names = (assignment.col1 || [])
@@ -98,8 +150,7 @@ export const DailyRegister = ({ setActiveTab }) => {
 
       return [
         idx + 1,
-        `"${loc.name}"`,
-        `"${loc.groupName}"`,
+        `"${getRegisterLocationLabel(loc)}"`,
         `"${col1Names.replace(/"/g, '""')}"`,
         `"${col2Names.replace(/"/g, '""')}"`,
         total,
@@ -122,14 +173,14 @@ export const DailyRegister = ({ setActiveTab }) => {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-24">
+    <div className="space-y-4 max-w-5xl mx-auto pb-20">
       {/* Action Toolbar (Hidden during print) */}
-      <div className="no-print bg-white rounded-xl border border-[#D8E0EF] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print bg-white rounded-xl border border-[#D8E0EF] p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#002671] block">
-            Digital Physical Register
+            Digital Register
           </span>
-          <h2 className="text-lg font-black text-[#17233D]">
+          <h2 className="text-base font-black text-[#17233D]">
             Daily Workforce Allocation Register
           </h2>
         </div>
@@ -141,7 +192,7 @@ export const DailyRegister = ({ setActiveTab }) => {
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8E0EF] bg-[#F4F7FC] text-xs font-bold text-[#002671] hover:bg-[#EAF0FA] transition-colors"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>Compare with Notebook Photo</span>
+            <span>Notebook Reference</span>
           </button>
 
           {/* Edit Allocations button */}
@@ -185,7 +236,7 @@ export const DailyRegister = ({ setActiveTab }) => {
 
       {/* Warning banner if unassigned employees remain */}
       {unassignedEmployees.length > 0 && isAttendanceSaved && (
-        <div className="no-print bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs text-amber-900 flex items-center justify-between">
+        <div className="no-print bg-amber-50 border border-amber-300 rounded-lg p-2.5 text-xs text-amber-900 flex items-center justify-between">
           <span>
             ⚠️ <strong>{unassignedEmployees.length} present employees</strong> are not yet allocated to any location.
           </span>
@@ -199,74 +250,60 @@ export const DailyRegister = ({ setActiveTab }) => {
       )}
 
       {/* =========================================================================
-          THE PHYSICAL REGISTER SHEET (Closely reproduces the handwritten notebook)
+          THE PHYSICAL REGISTER SHEET (Optimized to fit on a single A4 page)
           ========================================================================= */}
       <div
         ref={registerPrintRef}
-        className="notebook-sheet rounded-md p-6 sm:p-10 border border-[#4a5568] text-[#1a202c] font-sans print:p-0 print:border-none print:shadow-none"
-        style={{ minHeight: '1000px', backgroundColor: '#ffffff' }}
+        className="notebook-sheet rounded-md p-4 sm:p-6 border border-[#374151] text-[#111827] font-sans print:p-0 print:border-none print:shadow-none bg-white"
+        style={{ width: '100%', boxSizing: 'border-box' }}
       >
-        {/* PHYSICAL NOTEBOOK HEADER (Matching the handwritten register reference photo) */}
-        <div className="border-b-2 border-[#2d3748] pb-3 mb-4">
-          <div className="flex items-start justify-between">
-            {/* Left: Date */}
-            <div className="text-left font-mono">
-              <span className="text-xs uppercase tracking-widest text-slate-500 block font-sans">
-                DATE
-              </span>
-              <span className="text-lg sm:text-2xl font-bold tracking-wider text-[#1a202c]">
-                {formatDisplayDate(selectedDate)}
-              </span>
-            </div>
+        {/* SIMPLE, MINIMAL DATE & DAY HEADER (Clean and aligned, no page box) */}
+        <div className="border-b-2 border-slate-800 pb-2 mb-2 flex items-baseline justify-between">
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-lg sm:text-xl font-bold font-mono tracking-wider text-slate-900">
+              {formatDisplayDate(selectedDate)}
+            </span>
+            <span className="text-sm sm:text-base font-semibold text-[#002671]">
+              {getWeekday(selectedDate)}
+            </span>
+            <span className="text-xs font-medium text-slate-600">
+              {getWeekdayHindi(selectedDate)}
+            </span>
+          </div>
 
-            {/* Center: Weekday & Hindi translation + Corporate Title */}
-            <div className="text-center">
-              <div className="text-xs font-bold uppercase tracking-widest text-[#002671]">
-                MAA BAMLESHWARI ENTERPRISES
-              </div>
-              <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-[#1a202c] mt-0.5">
-                {getWeekday(selectedDate)}
-              </h1>
-              <div className="text-sm font-bold text-slate-700 mt-0.5">
-                {getWeekdayHindi(selectedDate)}
-              </div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block mt-1">
-                DAILY WORKFORCE ALLOCATION REGISTER
-              </span>
-            </div>
-
-            {/* Right: Page No. Box matching physical register */}
-            <div className="border border-[#4a5568] p-1.5 text-right w-24 sm:w-28 text-[11px] font-mono">
-              <div className="flex justify-between border-b border-slate-300 pb-0.5 mb-0.5">
-                <span className="text-slate-500">Page No.</span>
-                <span className="font-bold">01</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Date</span>
-                <span className="font-bold text-[10px]">{formatDisplayDate(selectedDate).replace(/ \/ /g, '.')}</span>
-              </div>
-            </div>
+          <div className="text-right">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#002671]">
+              MAA BAMLESHWARI ENTERPRISES
+            </span>
           </div>
         </div>
 
         {/* =========================================================================
-            THE THREE-COLUMN REGISTER TABLE
-            Exact Proportions:
-            Column 1: Working Location (24%)
-            Column 2: Employee Group 1 (49%)
-            Column 3: Employee Group 2 (27%)
+            REGISTER TABLE:
+            Column 1: Working Location (Keep as is)
+            Column 2: [Blank heading]
+            Column 3: [Blank heading]
             ========================================================================= */}
-        <table className="register-table">
+        <table className="register-table w-full">
           <thead>
             <tr>
-              <th className="register-header-cell text-left" style={{ width: '24%' }}>
+              <th
+                className="register-header-cell text-left whitespace-nowrap"
+                style={{ width: '22%' }}
+              >
                 Working Location
               </th>
-              <th className="register-header-cell text-left" style={{ width: '49%' }}>
-                Employee Group 1
+              <th
+                className="register-header-cell text-left"
+                style={{ width: '48%' }}
+              >
+                {/* Empty column heading as specified */}
               </th>
-              <th className="register-header-cell text-left" style={{ width: '27%' }}>
-                Employee Group 2
+              <th
+                className="register-header-cell text-left"
+                style={{ width: '30%' }}
+              >
+                {/* Empty column heading as specified */}
               </th>
             </tr>
           </thead>
@@ -280,20 +317,17 @@ export const DailyRegister = ({ setActiveTab }) => {
                 .map((id) => employeeMap.get(id)?.name)
                 .filter(Boolean);
 
-              // Display label reproduction matching grouped blocks
-              const displayName = loc.displayName || loc.name;
+              const locationLabel = getRegisterLocationLabel(loc);
 
               return (
                 <tr key={loc.id} className="register-row">
-                  {/* COLUMN 1: WORKING LOCATION (24%) */}
-                  <td className="font-semibold text-slate-900 border border-slate-700 bg-[#fdfdfd] align-top text-xs sm:text-sm">
-                    <div>
-                      <span>{loc.name}</span>
-                    </div>
+                  {/* COLUMN 1: WORKING LOCATION (Single line label, no Jr Block prefix for B,C,D; 5,6,7; 8,9,10) */}
+                  <td className="font-semibold text-slate-900 border border-slate-700 bg-slate-50/50 align-top text-[11px] sm:text-xs whitespace-nowrap py-1 px-2">
+                    {locationLabel}
                   </td>
 
-                  {/* COLUMN 2: EMPLOYEE GROUP 1 (49%) */}
-                  <td className="text-slate-900 border border-slate-700 align-top leading-relaxed text-xs sm:text-sm">
+                  {/* COLUMN 2: BLANK HEADING COLUMN (Group 1 Employees) */}
+                  <td className="text-slate-900 border border-slate-700 align-top text-[11px] sm:text-xs leading-tight py-1 px-2">
                     {col1Names.length === 0 ? (
                       <span className="text-slate-300 select-none">—</span>
                     ) : (
@@ -301,8 +335,8 @@ export const DailyRegister = ({ setActiveTab }) => {
                     )}
                   </td>
 
-                  {/* COLUMN 3: EMPLOYEE GROUP 2 (27%) */}
-                  <td className="text-slate-800 border border-slate-700 align-top leading-relaxed text-xs sm:text-sm bg-slate-50/30">
+                  {/* COLUMN 3: BLANK HEADING COLUMN (Group 2 Employees) */}
+                  <td className="text-slate-800 border border-slate-700 align-top text-[11px] sm:text-xs leading-tight py-1 px-2 bg-slate-50/30">
                     {col2Names.length === 0 ? (
                       <span className="text-slate-300 select-none">—</span>
                     ) : (
@@ -316,10 +350,10 @@ export const DailyRegister = ({ setActiveTab }) => {
         </table>
 
         {/* Register Footer */}
-        <div className="mt-8 pt-4 border-t border-slate-300 flex flex-wrap items-center justify-between text-xs text-slate-600 gap-4">
+        <div className="mt-3 pt-2 border-t border-slate-400 flex items-center justify-between text-[10px] sm:text-xs text-slate-600">
           <div>
-            <span>Verified & Prepared By: </span>
-            <span className="font-bold text-slate-900">Maa Bamleshwari Enterprises</span>
+            <span>Verified By: </span>
+            <span className="font-semibold text-slate-900">Maa Bamleshwari Enterprises</span>
           </div>
           <div>
             <span>Supervisor / Officer Signature: _________________________</span>
@@ -361,4 +395,3 @@ export const DailyRegister = ({ setActiveTab }) => {
     </div>
   );
 };
-
