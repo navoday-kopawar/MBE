@@ -33,6 +33,15 @@ export const Dashboard = () => {
     return 0;
   }, [activeEmployees, attendance, isAttendanceSaved, totalActive, presentEmployees.length, absentEmployees.length]);
 
+  // Per-employee rest flag: not present, not absent → on rest
+  const getEmployeeRest = (empId) => {
+    const status = attendance[empId];
+    if (status === 'present' || status === 'absent') return '—';
+    // If attendance saved and not marked, they are on rest
+    if (isAttendanceSaved || presentEmployees.length > 0 || absentEmployees.length > 0) return 'Rest';
+    return '—';
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Top Banner / Corporate Header */}
@@ -104,6 +113,122 @@ export const Dashboard = () => {
           </div>
           <div className="text-3xl font-black text-amber-600">{restCount}</div>
           <div className="text-xs text-[#667085] mt-1.5">Weekly off / leave</div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          EMPLOYEE DETAILS — Monthly Muster Book Style Table
+          Columns: Sr. No. | Name | Company | Designation | Rest
+          ========================================================================= */}
+      <div className="bg-white rounded-xl border border-[#D8E0EF] shadow-xs overflow-hidden">
+        {/* Section Header */}
+        <div className="px-5 py-4 border-b border-[#D8E0EF] bg-[#FAFBFD] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-[#17233D] uppercase tracking-wide">
+              Employee Details
+            </h2>
+            <p className="text-xs text-[#667085] mt-0.5">
+              Monthly Muster Book — {totalActive} registered employees
+            </p>
+          </div>
+          <span className="text-[11px] font-bold text-[#002671] bg-[#EAF0FA] px-3 py-1 rounded-full self-start sm:self-auto">
+            {totalActive} Staff
+          </span>
+        </div>
+
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-[#002671] text-white text-[11px] font-bold uppercase tracking-wider">
+                <th className="py-3 px-4 w-16 text-center border-r border-[#1a3a8a]">
+                  Sr. No.
+                </th>
+                <th className="py-3 px-4 border-r border-[#1a3a8a]">
+                  Name
+                </th>
+                <th className="py-3 px-4 border-r border-[#1a3a8a]">
+                  Company
+                </th>
+                <th className="py-3 px-4 border-r border-[#1a3a8a]">
+                  Designation
+                </th>
+                <th className="py-3 px-4 text-center">
+                  Rest
+                </th>
+              </tr>
+            </thead>
+            <tbody className="text-xs divide-y divide-[#EAF0FA]">
+              {activeEmployees.map((emp, index) => {
+                const isPresent = attendance[emp.id] === 'present';
+                const isAbsent = attendance[emp.id] === 'absent';
+                const isRest = !isPresent && !isAbsent && (
+                  isAttendanceSaved || presentEmployees.length > 0 || absentEmployees.length > 0
+                );
+                const restLabel = isRest ? 'Rest' : '—';
+
+                return (
+                  <tr
+                    key={emp.id}
+                    className={`transition-colors hover:bg-[#F4F7FC] ${
+                      index % 2 === 0 ? 'bg-white' : 'bg-[#FAFBFD]'
+                    }`}
+                  >
+                    {/* Sr. No. */}
+                    <td className="py-2.5 px-4 text-center font-mono font-bold text-[#002671] border-r border-[#EAF0FA]">
+                      {index + 1}
+                    </td>
+
+                    {/* Name */}
+                    <td className="py-2.5 px-4 border-r border-[#EAF0FA]">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-[#17233D]">{emp.name}</span>
+                        {emp.flagged && (
+                          <span
+                            className="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[9px] font-bold leading-none"
+                            title={emp.flagReason}
+                          >
+                            ⚑
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Company */}
+                    <td className="py-2.5 px-4 text-[#17233D] border-r border-[#EAF0FA] whitespace-nowrap">
+                      Maa Bamleshwari Enterprises
+                    </td>
+
+                    {/* Designation */}
+                    <td className="py-2.5 px-4 text-[#667085] border-r border-[#EAF0FA]">
+                      {emp.designation || '—'}
+                    </td>
+
+                    {/* Rest */}
+                    <td className="py-2.5 px-4 text-center">
+                      {isRest ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+                          Rest
+                        </span>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Table Footer */}
+        <div className="px-5 py-3 border-t border-[#D8E0EF] bg-[#FAFBFD] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#667085]">
+          <span>
+            Showing <strong className="text-[#17233D]">{totalActive}</strong> employees
+          </span>
+          <span className="font-semibold text-[#002671]">
+            MAA BAMLESHWARI ENTERPRISES — Employee Muster
+          </span>
         </div>
       </div>
     </div>
