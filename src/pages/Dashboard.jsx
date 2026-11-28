@@ -153,6 +153,12 @@ export const Dashboard = () => {
                 <th className="py-3 px-4 border-r border-[#1a3a8a]">
                   Designation
                 </th>
+                <th className="py-3 px-4 text-center border-r border-[#1a3a8a]">
+                  Stable
+                </th>
+                <th className="py-3 px-4 text-center border-r border-[#1a3a8a]">
+                  Gender
+                </th>
                 <th className="py-3 px-4 text-center">
                   Rest
                 </th>
@@ -181,11 +187,14 @@ export const Dashboard = () => {
 
                     {/* Name */}
                     <td className="py-2.5 px-4 border-r border-[#EAF0FA]">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
                         <span className="font-semibold text-[#17233D]">{emp.name}</span>
+                        {emp.stable && (
+                          <sup className="text-[#002671] font-black text-[10px] leading-none" title="Stable Employee">★</sup>
+                        )}
                         {emp.flagged && (
                           <span
-                            className="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[9px] font-bold leading-none"
+                            className="px-1.5 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[9px] font-bold leading-none ml-1"
                             title={emp.flagReason}
                           >
                             ⚑
@@ -202,6 +211,34 @@ export const Dashboard = () => {
                     {/* Designation */}
                     <td className="py-2.5 px-4 text-[#667085] border-r border-[#EAF0FA]">
                       {emp.designation || '—'}
+                    </td>
+
+                    {/* Stable */}
+                    <td className="py-2.5 px-4 text-center border-r border-[#EAF0FA]">
+                      {emp.stable ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#EAF0FA] text-[#002671] font-bold text-[10px]">
+                          Yes
+                        </span>
+                      ) : (
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[10px]">
+                          No
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Gender */}
+                    <td className="py-2.5 px-4 text-center border-r border-[#EAF0FA]">
+                      {emp.gender === 'M' ? (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
+                          Male
+                        </span>
+                      ) : emp.gender === 'F' ? (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-pink-100 text-pink-700">
+                          Female
+                        </span>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
                     </td>
 
                     {/* Rest */}
