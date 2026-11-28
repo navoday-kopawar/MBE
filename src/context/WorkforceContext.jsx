@@ -1,0 +1,492 @@
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  initDBData,
+  getAll,
+  getById,
+  putItem,
+  clearStore,
+  exportFullDatabaseJSON,
+  restoreFullDatabaseJSON,
+} from '../services/db';
+import { getTodayDateString, getPreviousDateString } from '../utils/dateUtils';
+import { INITIAL_EMPLOYEES } from '../data/initialEmployees';
+import { INITIAL_LOCATIONS, LOCATION_GROUPS } from '../data/initialLocations';
+
+const WorkforceContext = createContext(null);
+
+export const WorkforceProvider = ({ children }) => {
+  const [loading, setLoading] = useState(true);
+  const [employees, setEmployees] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [locationGroups, setLocationGroups] = useState([]);
+  
+  // Date State
+  const [selectedDate, setSelectedDate] = useState(getTodayDateString());
+  
+  // Attendance State for selectedDate: { [empId]: 'present' | 'absent' }
+  const [attendance, setAttendance] = useState({});
+  const [isAttendanceSaved, setIsAttendanceSaved] = useState(false);
+  
+  // Allocations State for selectedDate:
+  // { [locationId]: { col1: [empId, ...], col2: [empId, ...] } }
+  const [allocations, setAllocations] = useState({});
+
+  // Initialize DB and load master data
+  useEffect(() => {
+    const initialize = async () => {
+      try {
+        await initDBData();
+        const [empData, locData, grpData] = await Promise.all([
+          getAll('employees'),
+          getAll('locations'),
+          getAll('locationGroups'),
+        ]);
+
+        setEmployees(empData.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })));
+        setLocations(locData.sort((a, b) => (a.order || 0) - (b.order || 0)));
+        setLocationGroups(grpData.sort((a, b) => (a.order || 0) - (b.order || 0)));
+      } catch (err) {
+        console.error('Failed to initialize workforce database:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    initialize();
+  }, []);
+
+  // Load date-specific attendance and allocations whenever selectedDate changes
+  const loadDateData = useCallback(async (date) => {
+    try {
+      const [savedAttendance, savedAllocations] = await Promise.all([
+        getById('attendance', date),
+        getById('allocations', date),
+      ]);
+
+      if (savedAttendance && savedAttendance.records) {
+        setAttendance(savedAttendance.records);
+        setIsAttendanceSaved(true);
+      } else {
+        // Default: if no saved attendance, initialize empty or all unassigned
+        setAttendance({});
+        setIsAttendanceSaved(false);
+      }
+
+      if (savedAllocations && savedAllocations.assignments) {
+        setAllocations(savedAllocations.assignments);
+      } else {
+        // Fresh empty allocations for all locations
+        setAllocations({});
+      }
+    } catch (err) {
+      console.error('Failed to load data for date:', date, err);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      loadDateData(selectedDate);
+    }
+  }, [selectedDate, loading, loadDateData]);
+
+  // Derived Active Employees
+  const activeEmployees = useMemo(() => {
+    return employees.filter((e) => e.active !== false);
+  }, [employees]);
+
+  // Derived Attendance Stats
+  const presentEmployees = useMemo(() => {
+    return activeEmployees.filter((e) => attendance[e.id] === 'present');
+  }, [activeEmployees, attendance]);
+
+  const absentEmployees = useMemo(() => {
+    return activeEmployees.filter((e) => attendance[e.id] === 'absent');
+  }, [activeEmployees, attendance]);
+
+  const attendancePercentage = useMemo(() => {
+    if (activeEmployees.length === 0) return 0;
+    return Math.round((presentEmployees.length / activeEmployees.length) * 100);
+  }, [activeEmployees, presentEmployees]);
+
+  // Derived Allocated Employee IDs
+  const allocatedEmployeeIds = useMemo(() => {
+    const ids = new Set();
+    Object.values(allocations).forEach((loc) => {
+      if (loc && loc.col1) loc.col1.forEach((id) => ids.add(id));
+      if (loc && loc.col2) loc.col2.forEach((id) => ids.add(id));
+    });
+    return ids;
+  }, [allocations]);
+
+  // Derived Unassigned Employees (Only PRESENT employees who are not yet allocated)
+  const unassignedEmployees = useMemo(() => {
+    return presentEmployees.filter((e) => !allocatedEmployeeIds.has(e.id));
+  }, [presentEmployees, allocatedEmployeeIds]);
+
+  // Map employee ID to employee object
+  const employeeMap = useMemo(() => {
+    const map = new Map();
+    employees.forEach((emp) => map.set(emp.id, emp));
+    return map;
+  }, [employees]);
+
+  // ----------------------------------------------------------------------
+  // ATTENDANCE ACTIONS
+  // ----------------------------------------------------------------------
+
+  const markAttendance = useCallback((empId, status) => {
+    setAttendance((prev) => ({
+      ...prev,
+      [empId]: status,
+    }));
+  }, []);
+
+  const markAllAttendance = useCallback((status) => {
+    setAttendance((prev) => {
+      const next = { ...prev };
+      activeEmployees.forEach((emp) => {
+        next[emp.id] = status;
+      });
+      return next;
+    });
+  }, [activeEmployees]);
+
+  const saveAttendance = useCallback(async () => {
+    // If saving absent status for an already allocated employee, cleanup their allocation
+    const newAllocations = { ...allocations };
+    let allocationsChanged = false;
+
+    Object.keys(newAllocations).forEach((locId) => {
+      const loc = newAllocations[locId];
+      if (!loc) return;
+      const nextCol1 = (loc.col1 || []).filter((id) => attendance[id] === 'present');
+      const nextCol2 = (loc.col2 || []).filter((id) => attendance[id] === 'present');
+      if (nextCol1.length !== (loc.col1 || []).length || nextCol2.length !== (loc.col2 || []).length) {
+        allocationsChanged = true;
+        newAllocations[locId] = { col1: nextCol1, col2: nextCol2 };
+      }
+    });
+
+    // Save to IndexedDB
+    await putItem('attendance', {
+      date: selectedDate,
+      records: attendance,
+      updatedAt: new Date().toISOString(),
+    });
+
+    if (allocationsChanged) {
+      setAllocations(newAllocations);
+      await putItem('allocations', {
+        date: selectedDate,
+        assignments: newAllocations,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    setIsAttendanceSaved(true);
+  }, [selectedDate, attendance, allocations]);
+
+  const unlockAttendance = useCallback(() => {
+    setIsAttendanceSaved(false);
+  }, []);
+
+  // ----------------------------------------------------------------------
+  // ALLOCATION ACTIONS
+  // ----------------------------------------------------------------------
+
+  // Allocate or Reassign an employee to a location and column
+  const allocateEmployee = useCallback(async (empId, targetLocationId, targetColumn = 'col1') => {
+    // Business Rule: Only present employees can be allocated
+    if (attendance[empId] !== 'present') {
+      console.warn(`Cannot allocate absent or unmarked employee ${empId}`);
+      return false;
+    }
+
+    setAllocations((prev) => {
+      const next = {};
+      // 1. Remove employee from all existing locations (1 location per day rule)
+      Object.keys(prev).forEach((locId) => {
+        const loc = prev[locId] || { col1: [], col2: [] };
+        next[locId] = {
+          col1: (loc.col1 || []).filter((id) => id !== empId),
+          col2: (loc.col2 || []).filter((id) => id !== empId),
+        };
+      });
+
+      // 2. Add to target location and column
+      const targetLoc = next[targetLocationId] || { col1: [], col2: [] };
+      const colKey = targetColumn === 'col2' ? 'col2' : 'col1';
+      
+      next[targetLocationId] = {
+        col1: colKey === 'col1' ? [...targetLoc.col1, empId] : targetLoc.col1,
+        col2: colKey === 'col2' ? [...targetLoc.col2, empId] : targetLoc.col2,
+      };
+
+      // Persist to IndexedDB
+      putItem('allocations', {
+        date: selectedDate,
+        assignments: next,
+        updatedAt: new Date().toISOString(),
+      }).catch((e) => console.error('Save allocation error:', e));
+
+      return next;
+    });
+
+    return true;
+  }, [attendance, selectedDate]);
+
+  // Move employee between Column 1 and Column 2 of the SAME location
+  const moveEmployeeColumn = useCallback(async (empId, locationId, targetColumn) => {
+    setAllocations((prev) => {
+      const loc = prev[locationId] || { col1: [], col2: [] };
+      const colKey = targetColumn === 'col2' ? 'col2' : 'col1';
+
+      // Remove from both columns of this location first
+      const cleanCol1 = (loc.col1 || []).filter((id) => id !== empId);
+      const cleanCol2 = (loc.col2 || []).filter((id) => id !== empId);
+
+      const next = {
+        ...prev,
+        [locationId]: {
+          col1: colKey === 'col1' ? [...cleanCol1, empId] : cleanCol1,
+          col2: colKey === 'col2' ? [...cleanCol2, empId] : cleanCol2,
+        },
+      };
+
+      putItem('allocations', {
+        date: selectedDate,
+        assignments: next,
+        updatedAt: new Date().toISOString(),
+      }).catch((e) => console.error('Save allocation error:', e));
+
+      return next;
+    });
+  }, [selectedDate]);
+
+  // Remove employee from location back to available unassigned pool
+  const deallocateEmployee = useCallback(async (empId) => {
+    setAllocations((prev) => {
+      const next = {};
+      Object.keys(prev).forEach((locId) => {
+        const loc = prev[locId] || { col1: [], col2: [] };
+        next[locId] = {
+          col1: (loc.col1 || []).filter((id) => id !== empId),
+          col2: (loc.col2 || []).filter((id) => id !== empId),
+        };
+      });
+
+      putItem('allocations', {
+        date: selectedDate,
+        assignments: next,
+        updatedAt: new Date().toISOString(),
+      }).catch((e) => console.error('Save allocation error:', e));
+
+      return next;
+    });
+  }, [selectedDate]);
+
+  // Copy previous day's allocation (only present active employees copied!)
+  const copyPreviousDayAllocation = useCallback(async (prevDateStr) => {
+    const targetDate = prevDateStr || getPreviousDateString(selectedDate);
+    const prevAllocRecord = await getById('allocations', targetDate);
+
+    if (!prevAllocRecord || !prevAllocRecord.assignments) {
+      throw new Error(`No saved allocation record found for ${targetDate}`);
+    }
+
+    const prevAssignments = prevAllocRecord.assignments;
+    const copiedAssignments = {};
+
+    // Filter to only employees who are currently marked PRESENT today
+    Object.keys(prevAssignments).forEach((locId) => {
+      const loc = prevAssignments[locId];
+      if (!loc) return;
+
+      const validCol1 = (loc.col1 || []).filter((id) => attendance[id] === 'present');
+      const validCol2 = (loc.col2 || []).filter((id) => attendance[id] === 'present');
+
+      copiedAssignments[locId] = {
+        col1: validCol1,
+        col2: validCol2,
+      };
+    });
+
+    setAllocations(copiedAssignments);
+
+    await putItem('allocations', {
+      date: selectedDate,
+      assignments: copiedAssignments,
+      updatedAt: new Date().toISOString(),
+    });
+
+    return true;
+  }, [selectedDate, attendance]);
+
+  // ----------------------------------------------------------------------
+  // EMPLOYEE MANAGEMENT ACTIONS
+  // ----------------------------------------------------------------------
+
+  const addEmployee = useCallback(async (name) => {
+    if (!name || !name.trim()) return;
+
+    // Generate next EMP id
+    const currentMaxNum = employees.reduce((max, e) => {
+      const match = e.id.match(/^EMP(\d+)$/i);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        return num > max ? num : max;
+      }
+      return max;
+    }, 0);
+
+    const nextId = `EMP${String(currentMaxNum + 1).padStart(3, '0')}`;
+    const newEmp = {
+      id: nextId,
+      name: name.trim(),
+      active: true,
+      sourceList: 'custom',
+      createdAt: new Date().toISOString(),
+    };
+
+    await putItem('employees', newEmp);
+    setEmployees((prev) => [...prev, newEmp]);
+    return newEmp;
+  }, [employees]);
+
+  const updateEmployee = useCallback(async (id, updates) => {
+    const existing = employees.find((e) => e.id === id);
+    if (!existing) return;
+
+    const updated = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await putItem('employees', updated);
+    setEmployees((prev) => prev.map((e) => (e.id === id ? updated : e)));
+  }, [employees]);
+
+  const toggleEmployeeActive = useCallback(async (id) => {
+    const existing = employees.find((e) => e.id === id);
+    if (!existing) return;
+
+    const nextActive = !existing.active;
+    await updateEmployee(id, { active: nextActive });
+
+    // If deactivating, remove from today's attendance & allocation
+    if (!nextActive) {
+      markAttendance(id, 'absent');
+      deallocateEmployee(id);
+    }
+  }, [employees, updateEmployee, markAttendance, deallocateEmployee]);
+
+  // ----------------------------------------------------------------------
+  // LOCATION MANAGEMENT ACTIONS
+  // ----------------------------------------------------------------------
+
+  const addLocation = useCallback(async (locData) => {
+    const newId = `loc-${Date.now()}`;
+    const newLoc = {
+      id: newId,
+      name: locData.name,
+      displayName: locData.displayName || locData.name,
+      prefix: locData.prefix || '',
+      groupId: locData.groupId,
+      groupName: locData.groupName,
+      order: locations.length + 1,
+      capacity: locData.capacity ? parseInt(locData.capacity, 10) : null,
+      active: true,
+    };
+
+    await putItem('locations', newLoc);
+    setLocations((prev) => [...prev, newLoc]);
+    return newLoc;
+  }, [locations]);
+
+  const updateLocation = useCallback(async (id, updates) => {
+    const existing = locations.find((l) => l.id === id);
+    if (!existing) return;
+
+    const updated = {
+      ...existing,
+      ...updates,
+      capacity: updates.capacity !== undefined ? (updates.capacity ? parseInt(updates.capacity, 10) : null) : existing.capacity,
+    };
+
+    await putItem('locations', updated);
+    setLocations((prev) => prev.map((l) => (l.id === id ? updated : l)));
+  }, [locations]);
+
+  // Reset database back to default factory 169 employees and 22 locations
+  const resetDatabase = useCallback(async () => {
+    await Promise.all([
+      clearStore('employees'),
+      clearStore('locations'),
+      clearStore('locationGroups'),
+      clearStore('attendance'),
+      clearStore('allocations'),
+    ]);
+
+    await initDBData();
+    const [empData, locData, grpData] = await Promise.all([
+      getAll('employees'),
+      getAll('locations'),
+      getAll('locationGroups'),
+    ]);
+
+    setEmployees(empData.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })));
+    setLocations(locData.sort((a, b) => (a.order || 0) - (b.order || 0)));
+    setLocationGroups(grpData.sort((a, b) => (a.order || 0) - (b.order || 0)));
+    setAttendance({});
+    setIsAttendanceSaved(false);
+    setAllocations({});
+  }, []);
+
+  const value = {
+    loading,
+    employees,
+    activeEmployees,
+    locations,
+    locationGroups,
+    selectedDate,
+    setSelectedDate,
+    attendance,
+    isAttendanceSaved,
+    allocations,
+    employeeMap,
+
+    // Statistics
+    presentEmployees,
+    absentEmployees,
+    attendancePercentage,
+    allocatedEmployeeIds,
+    unassignedEmployees,
+
+    // Actions
+    markAttendance,
+    markAllAttendance,
+    saveAttendance,
+    unlockAttendance,
+    allocateEmployee,
+    moveEmployeeColumn,
+    deallocateEmployee,
+    copyPreviousDayAllocation,
+    addEmployee,
+    updateEmployee,
+    toggleEmployeeActive,
+    addLocation,
+    updateLocation,
+    resetDatabase,
+    loadDateData,
+  };
+
+  return <WorkforceContext.Provider value={value}>{children}</WorkforceContext.Provider>;
+};
+
+export const useWorkforce = () => {
+  const context = useContext(WorkforceContext);
+  if (!context) {
+    throw new Error('useWorkforce must be used within a WorkforceProvider');
+  }
+  return context;
+};
