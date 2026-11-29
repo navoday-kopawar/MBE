@@ -21,6 +21,18 @@ export const Dashboard = () => {
 
   const totalActive = activeEmployees.length;
 
+  const { maleCount, femaleCount, stableCount } = useMemo(() => {
+    let male = 0;
+    let female = 0;
+    let stable = 0;
+    for (const emp of activeEmployees) {
+      if (emp.gender === 'M') male += 1;
+      else if (emp.gender === 'F') female += 1;
+      if (emp.stable) stable += 1;
+    }
+    return { maleCount: male, femaleCount: female, stableCount: stable };
+  }, [activeEmployees]);
+
   // Calculate Rest count:
   // 1. Explicitly marked 'rest' in attendance, or
   // 2. Remaining staff when attendance has been recorded (Total - Present - Absent)
@@ -131,9 +143,20 @@ export const Dashboard = () => {
               Monthly Muster Book — {totalActive} registered employees
             </p>
           </div>
-          <span className="text-[11px] font-bold text-[#002671] bg-[#EAF0FA] px-3 py-1 rounded-full self-start sm:self-auto">
-            {totalActive} Staff
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
+            <span className="text-[11px] font-bold text-[#002671] bg-[#EAF0FA] px-3 py-1 rounded-full">
+              {totalActive} Staff
+            </span>
+            <span className="text-[11px] font-bold text-blue-700 bg-blue-100 px-3 py-1 rounded-full">
+              Male: {maleCount}
+            </span>
+            <span className="text-[11px] font-bold text-pink-700 bg-pink-100 px-3 py-1 rounded-full">
+              Female: {femaleCount}
+            </span>
+            <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">
+              Stable: {stableCount}
+            </span>
+          </div>
         </div>
 
         {/* Table */}
@@ -153,12 +176,6 @@ export const Dashboard = () => {
                 <th className="py-3 px-4 border-r border-[#1a3a8a]">
                   Designation
                 </th>
-                <th className="py-3 px-4 text-center border-r border-[#1a3a8a]">
-                  Stable
-                </th>
-                <th className="py-3 px-4 text-center border-r border-[#1a3a8a]">
-                  Gender
-                </th>
                 <th className="py-3 px-4 text-center">
                   Rest
                 </th>
@@ -171,7 +188,26 @@ export const Dashboard = () => {
                 const isRest = !isPresent && !isAbsent && (
                   isAttendanceSaved || presentEmployees.length > 0 || absentEmployees.length > 0
                 );
-                const restLabel = isRest ? 'Rest' : '—';
+
+                // Gender colour on Sr. No. cell
+                const srNoGenderClass =
+                  emp.gender === 'M'
+                    ? 'bg-blue-100/70 text-[#002671]'
+                    : emp.gender === 'F'
+                    ? 'bg-pink-100/70 text-pink-900'
+                    : 'text-[#002671]';
+
+                // Manager / Supervisor highlight on Name cell
+                const nameRoleClass =
+                  emp.category === 'Manager'
+                    ? 'bg-amber-50'
+                    : emp.category === 'Supervisor'
+                    ? 'bg-emerald-50'
+                    : '';
+
+                const formattedDesignation = emp.designation
+                  ? emp.designation.replace(/Housekeeping/g, 'HK')
+                  : '—';
 
                 return (
                   <tr
@@ -180,13 +216,13 @@ export const Dashboard = () => {
                       index % 2 === 0 ? 'bg-white' : 'bg-[#FAFBFD]'
                     }`}
                   >
-                    {/* Sr. No. */}
-                    <td className="py-2.5 px-4 text-center font-mono font-bold text-[#002671] border-r border-[#EAF0FA]">
+                    {/* Sr. No. (Gender background) */}
+                    <td className={`py-2.5 px-4 text-center font-mono font-bold border-r border-[#EAF0FA] ${srNoGenderClass}`}>
                       {index + 1}
                     </td>
 
-                    {/* Name */}
-                    <td className="py-2.5 px-4 border-r border-[#EAF0FA]">
+                    {/* Name (Manager / Supervisor background + Stable star) */}
+                    <td className={`py-2.5 px-4 border-r border-[#EAF0FA] ${nameRoleClass}`}>
                       <div className="flex items-center gap-1">
                         <span className="font-semibold text-[#17233D]">{emp.name}</span>
                         {emp.stable && (
@@ -204,41 +240,13 @@ export const Dashboard = () => {
                     </td>
 
                     {/* Company */}
-                    <td className="py-2.5 px-4 text-[#17233D] border-r border-[#EAF0FA] whitespace-nowrap">
-                      Maa Bamleshwari Enterprises
+                    <td className="py-2.5 px-4 font-semibold text-[#17233D] border-r border-[#EAF0FA] whitespace-nowrap">
+                      {emp.company || 'MBE'}
                     </td>
 
-                    {/* Designation */}
-                    <td className="py-2.5 px-4 text-[#667085] border-r border-[#EAF0FA]">
-                      {emp.designation || '—'}
-                    </td>
-
-                    {/* Stable */}
-                    <td className="py-2.5 px-4 text-center border-r border-[#EAF0FA]">
-                      {emp.stable ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#EAF0FA] text-[#002671] font-bold text-[10px]">
-                          Yes
-                        </span>
-                      ) : (
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[10px]">
-                          No
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Gender */}
-                    <td className="py-2.5 px-4 text-center border-r border-[#EAF0FA]">
-                      {emp.gender === 'M' ? (
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
-                          Male
-                        </span>
-                      ) : emp.gender === 'F' ? (
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-pink-100 text-pink-700">
-                          Female
-                        </span>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
+                    {/* Designation (HK shortcut) */}
+                    <td className="py-2.5 px-4 text-[#667085] border-r border-[#EAF0FA] whitespace-nowrap">
+                      {formattedDesignation}
                     </td>
 
                     {/* Rest */}
