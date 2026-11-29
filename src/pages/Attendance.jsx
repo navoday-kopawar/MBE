@@ -194,69 +194,60 @@ export const Attendance = ({ setActiveTab }) => {
         </div>
       )}
 
-      {/* Live Attendance Statistics Bar (7 Daily Metrics) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-[#667085] tracking-wider block">
-            Total Staff
-          </span>
-          <span className="text-xl font-black text-[#17233D]">{activeEmployees.length}</span>
-        </div>
-        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-emerald-700 tracking-wider block">
-            Present
-          </span>
-          <span className="text-xl font-black text-emerald-600">{presentEmployees.length}</span>
-        </div>
-        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-red-700 tracking-wider block">
-            Absent
-          </span>
-          <span className="text-xl font-black text-red-600">{absentEmployees.length}</span>
-        </div>
-        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-[#002671] tracking-wider block">
-            Attendance Rate
-          </span>
-          <span className="text-xl font-black text-[#002671]">{attendancePercentage}%</span>
-        </div>
-        <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-200 shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-blue-800 tracking-wider block">
-            Present Male
-          </span>
-          <span className="text-xl font-black text-blue-900">{presentMaleCount}</span>
-        </div>
-        <div className="bg-pink-50/70 p-3 rounded-lg border border-pink-200 shadow-xs">
-          <span className="text-[10px] font-bold uppercase text-pink-800 tracking-wider block">
-            Present Female
-          </span>
-          <span className="text-xl font-black text-pink-900">{presentFemaleCount}</span>
-        </div>
-        <div className="bg-amber-50/70 p-3 rounded-lg border border-amber-200 shadow-xs col-span-2 sm:col-span-1">
-          <span className="text-[10px] font-bold uppercase text-amber-800 tracking-wider block">
-            Present Stable
-          </span>
-          <span className="text-xl font-black text-amber-900">{presentStableCount}</span>
+      {/* Live Attendance Statistics Bar (7 Compact Boxes) */}
+      <div className="bg-[#FAFBFD] px-3 py-2 rounded-lg border border-[#D8E0EF] shadow-2xs flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#002671]">
+          Daily Attendance
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 bg-white border border-[#D8E0EF] rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">Total Staff</span>
+            <span className="text-xs font-black text-[#17233D]">{activeEmployees.length}</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-white border border-emerald-200 rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Present</span>
+            <span className="text-xs font-black text-emerald-600">{presentEmployees.length}</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-white border border-red-200 rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-red-700">Absent</span>
+            <span className="text-xs font-black text-red-600">{absentEmployees.length}</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-white border border-[#D8E0EF] rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#002671]">Rate</span>
+            <span className="text-xs font-black text-[#002671]">{attendancePercentage}%</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-blue-50/70 border border-blue-200 rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800">Present Male</span>
+            <span className="text-xs font-black text-blue-900">{presentMaleCount}</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-pink-50/70 border border-pink-200 rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-pink-800">Present Female</span>
+            <span className="text-xs font-black text-pink-900">{presentFemaleCount}</span>
+          </div>
+          <div className="flex items-center gap-1.5 bg-amber-50/70 border border-amber-200 rounded-md px-2.5 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Present Stable Staff</span>
+            <span className="text-xs font-black text-amber-900">{presentStableCount}</span>
+          </div>
         </div>
       </div>
 
       {/* Company-Wise Total Registered Staff Bar */}
-      <div className="bg-[#FAFBFD] px-3.5 py-2.5 rounded-lg border border-[#D8E0EF] shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
-        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#002671]">
+      <div className="bg-[#FAFBFD] px-3 py-2 rounded-lg border border-[#D8E0EF] shadow-2xs flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#002671]">
           Registered Staff by Company
         </span>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 bg-white border border-[#D8E0EF] rounded-md px-3 py-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 bg-white border border-[#D8E0EF] rounded-md px-2.5 py-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">MBE</span>
-            <span className="text-sm font-black text-[#002671]">{companyCounts.mbe}</span>
+            <span className="text-xs font-black text-[#002671]">{companyCounts.mbe}</span>
           </div>
-          <div className="flex items-center gap-2 bg-white border border-[#D8E0EF] rounded-md px-3 py-1">
+          <div className="flex items-center gap-1.5 bg-white border border-[#D8E0EF] rounded-md px-2.5 py-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">LLOYDS</span>
-            <span className="text-sm font-black text-[#17233D]">{companyCounts.lloyds}</span>
+            <span className="text-xs font-black text-[#17233D]">{companyCounts.lloyds}</span>
           </div>
-          <div className="flex items-center gap-2 bg-white border border-[#D8E0EF] rounded-md px-3 py-1">
+          <div className="flex items-center gap-1.5 bg-white border border-[#D8E0EF] rounded-md px-2.5 py-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">THRIVENI</span>
-            <span className="text-sm font-black text-[#17233D]">{companyCounts.thriveni}</span>
+            <span className="text-xs font-black text-[#17233D]">{companyCounts.thriveni}</span>
           </div>
         </div>
       </div>
@@ -326,16 +317,15 @@ export const Attendance = ({ setActiveTab }) => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#FAFBFD] border-b border-[#D8E0EF] text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                <th className="py-3 px-4 w-16 text-center border-r border-[#EAF0FA]">Sr. No.</th>
-                <th className="py-3 px-4">Employee Full Name</th>
-                <th className="py-3 px-4 w-40 text-center">Status</th>
-                <th className="py-3 px-4 w-52 text-right">Attendance Action</th>
+                <th className="py-3 px-3 sm:px-4 w-14 sm:w-16 text-center border-r border-[#EAF0FA]">Sr. No.</th>
+                <th className="py-3 px-3 sm:px-4">Employee Full Name</th>
+                <th className="py-3 px-3 sm:px-4 w-44 sm:w-52 text-right">Attendance Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EAF0FA] text-xs">
               {filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan="4" className="py-8 text-center text-[#667085]">
+                  <td colSpan="3" className="py-8 text-center text-[#667085]">
                     No employees matching search criteria
                   </td>
                 </tr>
@@ -371,14 +361,14 @@ export const Attendance = ({ setActiveTab }) => {
                       }`}
                     >
                       {/* Sr. No. (Gender background) */}
-                      <td className={`py-3 px-4 text-center font-mono font-bold border-r border-[#EAF0FA] ${srNoGenderClass}`}>
+                      <td className={`py-2.5 px-3 sm:px-4 text-center font-mono font-bold border-r border-[#EAF0FA] ${srNoGenderClass}`}>
                         {srNo}
                       </td>
 
-                      {/* Name & Flags (Manager / Supervisor background + Stable star) */}
-                      <td className={`py-3 px-4 ${nameRoleClass}`}>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1 font-semibold text-[#17233D]">
+                      {/* Name & Flags (Manager / Supervisor background + Stable star, single line) */}
+                      <td className={`py-2.5 px-3 sm:px-4 whitespace-nowrap ${nameRoleClass}`}>
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#17233D] whitespace-nowrap">
                             <span>{emp.name}</span>
                             {emp.stable && (
                               <sup className="text-[#002671] font-black text-[10px] leading-none" title="Stable Employee">★</sup>
@@ -386,41 +376,22 @@ export const Attendance = ({ setActiveTab }) => {
                           </span>
                           {emp.flagged && (
                             <span
-                              className="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[10px] font-bold"
+                              className="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0"
                               title={emp.flagReason}
                             >
                               Verification Flag
                             </span>
                           )}
                           {isAllocated && (
-                            <span className="px-2 py-0.5 rounded-sm bg-[#EAF0FA] text-[#002671] text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-sm bg-[#EAF0FA] text-[#002671] text-[10px] font-bold shrink-0">
                               Allocated
                             </span>
                           )}
                         </div>
                       </td>
 
-                      {/* Status Badge */}
-                      <td className="py-3 px-4 text-center">
-                        {status === 'present' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                            <Check className="w-3 h-3 text-emerald-700" />
-                            <span>Present</span>
-                          </span>
-                        ) : status === 'absent' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-100 text-red-800 text-[11px] font-bold">
-                            <X className="w-3 h-3 text-red-700" />
-                            <span>Absent</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[11px] font-medium">
-                            Not Marked
-                          </span>
-                        )}
-                      </td>
-
                       {/* Toggle Buttons */}
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-3 sm:px-4 text-right whitespace-nowrap">
                         {isAttendanceSaved ? (
                           <span className="text-[11px] text-slate-400 italic">Locked (Saved)</span>
                         ) : (
