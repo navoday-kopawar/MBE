@@ -39,6 +39,44 @@ export const Attendance = ({ setActiveTab }) => {
   const [confirmModal, setConfirmModal] = useState(null);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState(false);
 
+  // Present breakdown stats (Male, Female, Stable)
+  const { presentMaleCount, presentFemaleCount, presentStableCount } = useMemo(() => {
+    let male = 0;
+    let female = 0;
+    let stable = 0;
+    for (const emp of presentEmployees) {
+      if (emp.gender === 'M') male += 1;
+      else if (emp.gender === 'F') female += 1;
+      if (emp.stable) stable += 1;
+    }
+    return {
+      presentMaleCount: male,
+      presentFemaleCount: female,
+      presentStableCount: stable,
+    };
+  }, [presentEmployees]);
+
+  // Company-wise Total Registered Staff counts (all active employees, regardless of attendance)
+  const companyCounts = useMemo(() => {
+    let mbe = 0;
+    let lloyds = 0;
+    let thriveni = 0;
+    for (const emp of activeEmployees) {
+      const comp = (emp.company || 'MBE').trim().toUpperCase();
+      if (comp === 'MBE') mbe += 1;
+      else if (comp === 'LLOYDS') lloyds += 1;
+      else if (comp === 'THRIVENI') thriveni += 1;
+    }
+    return { mbe, lloyds, thriveni };
+  }, [activeEmployees]);
+
+  // Preserve exact attendance sequence serial numbers
+  const sequenceNumberMap = useMemo(() => {
+    const map = new Map();
+    activeEmployees.forEach((emp, idx) => map.set(emp.id, idx + 1));
+    return map;
+  }, [activeEmployees]);
+
   // Filtered employees list
   const filteredEmployees = useMemo(() => {
     return activeEmployees.filter((emp) => {
@@ -156,31 +194,70 @@ export const Attendance = ({ setActiveTab }) => {
         </div>
       )}
 
-      {/* Live Attendance Statistics Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 rounded-lg border border-[#D8E0EF] shadow-xs">
+      {/* Live Attendance Statistics Bar (7 Daily Metrics) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
           <span className="text-[10px] font-bold uppercase text-[#667085] tracking-wider block">
             Total Staff
           </span>
           <span className="text-xl font-black text-[#17233D]">{activeEmployees.length}</span>
         </div>
-        <div className="bg-white p-3.5 rounded-lg border border-[#D8E0EF] shadow-xs">
+        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
           <span className="text-[10px] font-bold uppercase text-emerald-700 tracking-wider block">
             Present
           </span>
           <span className="text-xl font-black text-emerald-600">{presentEmployees.length}</span>
         </div>
-        <div className="bg-white p-3.5 rounded-lg border border-[#D8E0EF] shadow-xs">
+        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
           <span className="text-[10px] font-bold uppercase text-red-700 tracking-wider block">
             Absent
           </span>
           <span className="text-xl font-black text-red-600">{absentEmployees.length}</span>
         </div>
-        <div className="bg-white p-3.5 rounded-lg border border-[#D8E0EF] shadow-xs">
+        <div className="bg-white p-3 rounded-lg border border-[#D8E0EF] shadow-xs">
           <span className="text-[10px] font-bold uppercase text-[#002671] tracking-wider block">
             Attendance Rate
           </span>
           <span className="text-xl font-black text-[#002671]">{attendancePercentage}%</span>
+        </div>
+        <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-200 shadow-xs">
+          <span className="text-[10px] font-bold uppercase text-blue-800 tracking-wider block">
+            Present Male
+          </span>
+          <span className="text-xl font-black text-blue-900">{presentMaleCount}</span>
+        </div>
+        <div className="bg-pink-50/70 p-3 rounded-lg border border-pink-200 shadow-xs">
+          <span className="text-[10px] font-bold uppercase text-pink-800 tracking-wider block">
+            Present Female
+          </span>
+          <span className="text-xl font-black text-pink-900">{presentFemaleCount}</span>
+        </div>
+        <div className="bg-amber-50/70 p-3 rounded-lg border border-amber-200 shadow-xs col-span-2 sm:col-span-1">
+          <span className="text-[10px] font-bold uppercase text-amber-800 tracking-wider block">
+            Present Stable
+          </span>
+          <span className="text-xl font-black text-amber-900">{presentStableCount}</span>
+        </div>
+      </div>
+
+      {/* Company-Wise Total Registered Staff Bar */}
+      <div className="bg-[#FAFBFD] px-3.5 py-2.5 rounded-lg border border-[#D8E0EF] shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#002671]">
+          Registered Staff by Company
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 bg-white border border-[#D8E0EF] rounded-md px-3 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">MBE</span>
+            <span className="text-sm font-black text-[#002671]">{companyCounts.mbe}</span>
+          </div>
+          <div className="flex items-center gap-2 bg-white border border-[#D8E0EF] rounded-md px-3 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">LLOYDS</span>
+            <span className="text-sm font-black text-[#17233D]">{companyCounts.lloyds}</span>
+          </div>
+          <div className="flex items-center gap-2 bg-white border border-[#D8E0EF] rounded-md px-3 py-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">THRIVENI</span>
+            <span className="text-sm font-black text-[#17233D]">{companyCounts.thriveni}</span>
+          </div>
         </div>
       </div>
 
@@ -249,7 +326,7 @@ export const Attendance = ({ setActiveTab }) => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[#FAFBFD] border-b border-[#D8E0EF] text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                <th className="py-3 px-4 w-28">Emp ID</th>
+                <th className="py-3 px-4 w-16 text-center border-r border-[#EAF0FA]">Sr. No.</th>
                 <th className="py-3 px-4">Employee Full Name</th>
                 <th className="py-3 px-4 w-40 text-center">Status</th>
                 <th className="py-3 px-4 w-52 text-right">Attendance Action</th>
@@ -263,9 +340,24 @@ export const Attendance = ({ setActiveTab }) => {
                   </td>
                 </tr>
               ) : (
-                filteredEmployees.map((emp) => {
+                filteredEmployees.map((emp, idx) => {
                   const status = attendance[emp.id];
                   const isAllocated = allocatedEmployeeIds.has(emp.id);
+                  const srNo = sequenceNumberMap.get(emp.id) ?? idx + 1;
+
+                  const srNoGenderClass =
+                    emp.gender === 'M'
+                      ? 'bg-blue-100/70 text-[#002671]'
+                      : emp.gender === 'F'
+                      ? 'bg-pink-100/70 text-pink-900'
+                      : 'text-[#002671]';
+
+                  const nameRoleClass =
+                    emp.category === 'Manager'
+                      ? 'bg-amber-50'
+                      : emp.category === 'Supervisor'
+                      ? 'bg-emerald-50'
+                      : '';
 
                   return (
                     <tr
@@ -278,15 +370,20 @@ export const Attendance = ({ setActiveTab }) => {
                           : ''
                       }`}
                     >
-                      {/* ID */}
-                      <td className="py-3 px-4 font-mono font-bold text-[#002671]">
-                        {emp.id}
+                      {/* Sr. No. (Gender background) */}
+                      <td className={`py-3 px-4 text-center font-mono font-bold border-r border-[#EAF0FA] ${srNoGenderClass}`}>
+                        {srNo}
                       </td>
 
-                      {/* Name & Flags */}
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-[#17233D]">{emp.name}</span>
+                      {/* Name & Flags (Manager / Supervisor background + Stable star) */}
+                      <td className={`py-3 px-4 ${nameRoleClass}`}>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#17233D]">
+                            <span>{emp.name}</span>
+                            {emp.stable && (
+                              <sup className="text-[#002671] font-black text-[10px] leading-none" title="Stable Employee">★</sup>
+                            )}
+                          </span>
                           {emp.flagged && (
                             <span
                               className="px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[10px] font-bold"
