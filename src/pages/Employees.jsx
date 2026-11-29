@@ -126,13 +126,13 @@ export const Employees = () => {
           <div className="flex items-center gap-2 text-xs font-bold text-[#002671] uppercase tracking-wider mb-1">
             <span>Unified Master Database</span>
             <span>•</span>
-            <span>List 1 (75) + List 2 (94)</span>
+            <span>MBE Master Employee List</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-[#17233D] tracking-tight">
             Employee Directory ({employees.length} Entries)
           </h1>
           <p className="text-xs sm:text-sm text-[#667085] mt-0.5">
-            Preserves all 169 actual submitted records under unique EMP001+ IDs with verification flags.
+            Preserves all 77 MBE employees across 7 categories (Manager, Supervisor, Semi/Gardener, Cobbler, Housekeeping Male, Housekeeping Female, Plate Washing).
           </p>
         </div>
 
@@ -231,7 +231,7 @@ export const Employees = () => {
               <tr className="bg-[#FAFBFD] border-b border-[#D8E0EF] text-[11px] font-bold uppercase tracking-wider text-[#667085]">
                 <th className="py-3 px-4 w-28">Emp ID</th>
                 <th className="py-3 px-4">Employee Name</th>
-                <th className="py-3 px-4 w-32">Source List</th>
+                <th className="py-3 px-4 w-40">Category</th>
                 <th className="py-3 px-4 w-32 text-center">Active Status</th>
                 <th className="py-3 px-4 w-36 text-right">Actions</th>
               </tr>
@@ -290,7 +290,7 @@ export const Employees = () => {
                     </td>
 
                     <td className="py-3 px-4 text-[#667085]">
-                      {emp.sourceList === 1 ? 'List 1 (75)' : emp.sourceList === 2 ? 'List 2 (94)' : 'Custom'}
+                      {emp.category || '—'}
                     </td>
 
                     <td className="py-3 px-4 text-center">

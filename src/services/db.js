@@ -2,7 +2,9 @@ import { INITIAL_EMPLOYEES } from '../data/initialEmployees';
 import { INITIAL_LOCATIONS, LOCATION_GROUPS } from '../data/initialLocations';
 
 const DB_NAME = 'mbe_workforce_db';
-const DB_VERSION = 1;
+// Bump version to 2 to trigger onupgradeneeded migration:
+// clears the old 169-employee list and re-seeds with the new 77-employee master list.
+const DB_VERSION = 2;
 
 let dbInstance = null;
 
@@ -24,8 +26,20 @@ export const openDB = () => {
 
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
+      const oldVersion = event.oldVersion; // 0 = brand-new, 1 = previous version
 
-      // 1. Employees store
+      // ── Version 2 migration: clear & re-seed employees with new master list ──
+      // This runs for both new installs (oldVersion 0→2) and upgrades (1→2).
+      if (oldVersion < 2 && db.objectStoreNames.contains('employees')) {
+        // Store exists from v1 — clear all old employees via the upgrade transaction
+        const tx = event.target.transaction;
+        const empStore = tx.objectStore('employees');
+        empStore.clear();
+        INITIAL_EMPLOYEES.forEach((emp) => empStore.put(emp));
+        console.log('DB v2 migration: employee store cleared and re-seeded with 77 employees.');
+      }
+
+      // 1. Employees store (created on first install, i.e. oldVersion === 0)
       if (!db.objectStoreNames.contains('employees')) {
         const empStore = db.createObjectStore('employees', { keyPath: 'id' });
         empStore.createIndex('name', 'name', { unique: false });
@@ -63,7 +77,7 @@ export const openDB = () => {
 };
 
 /**
- * Initialize DB with default 169 employees and 22 locations if empty
+ * Initialize DB with default 77 employees and 22 locations if empty
  */
 export const initDBData = async () => {
   const db = await openDB();
@@ -84,7 +98,7 @@ export const initDBData = async () => {
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });
-    console.log('Database initialized with 169 employees and 22 locations.');
+    console.log('Database initialized with 77 employees and 22 locations.');
   }
 };
 
