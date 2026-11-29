@@ -267,7 +267,7 @@ export const Settings = () => {
       {/* Corporate Information */}
       <div className="bg-white rounded-xl border border-[#D8E0EF] p-5 shadow-xs flex items-center gap-4">
         <img
-          src="./assets/mbe-symbol.png"
+          src="./assets/mbe-symbol.jpeg"
           alt="MBE Logo"
           className="w-14 h-14 object-contain rounded-lg border border-[#D8E0EF] p-1 bg-white"
         />

@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['assets/mbe-symbol.png', 'assets/mbe-logo.jpg', 'favicon.ico', 'robots.txt'],
+      includeAssets: ['assets/mbe-symbol.jpeg', 'assets/mbe-logo.jpeg', 'assets/apple-touch-icon.png', 'assets/favicon-32x32.png', 'assets/favicon-16x16.png', 'favicon.ico', 'robots.txt'],
       manifest: {
         name: 'MBE Employee Management System',
         short_name: 'MBE EMS',
@@ -21,13 +21,13 @@ export default defineConfig({
         start_url: '/MBE/',
         icons: [
           {
-            src: 'assets/mbe-symbol.png',
+            src: 'assets/pwa-192x192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any maskable'
           },
           {
-            src: 'assets/mbe-symbol.png',
+            src: 'assets/pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'
@@ -35,7 +35,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,svg}'],
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.destination === 'image',

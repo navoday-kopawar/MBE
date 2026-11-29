@@ -90,7 +90,7 @@ export const MobileNav = ({ activeTab, setActiveTab }) => {
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-blue-900">
                 <div className="flex items-center gap-2">
-                  <img src="./assets/mbe-symbol.png" alt="MBE" className="w-7 h-7 object-contain" />
+                  <img src="./assets/mbe-symbol.jpeg" alt="MBE" className="w-7 h-7 object-contain" />
                   <span className="font-extrabold text-xs tracking-wider">MBE NAVIGATION</span>
                 </div>
                 <button

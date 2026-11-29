@@ -27,7 +27,7 @@ export const Header = ({ activeTab, setActiveTab }) => {
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-3">
             <img
-              src="./assets/mbe-logo.jpg"
+              src="./assets/mbe-logo.jpeg"
               alt="Maa Bamleshwari Enterprises"
               className="h-9 sm:h-11 object-contain rounded-xs border border-[#D8E0EF]"
             />

@@ -77,7 +77,7 @@ export const Sidebar = ({ activeTab, setActiveTab }) => {
       {/* Brand Header */}
       <div className="p-4 border-b border-blue-900/60 bg-[#001f5c] flex items-center gap-3">
         <img
-          src="./assets/mbe-symbol.png"
+          src="./assets/mbe-symbol.jpeg"
           alt="MBE Symbol"
           className="w-9 h-9 object-contain rounded-xs bg-white/10 p-0.5 border border-white/20"
         />
