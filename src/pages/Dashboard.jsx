@@ -249,11 +249,15 @@ export const Dashboard = () => {
                       {formattedDesignation}
                     </td>
 
-                    {/* Rest */}
-                    <td className="py-2.5 px-4 text-center">
+                    {/* Rest (Weekly Rest Day + Daily Rest indicator) */}
+                    <td className="py-2.5 px-4 text-center whitespace-nowrap">
                       {isRest ? (
                         <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
-                          Rest
+                          {emp.restDay || 'Rest'}
+                        </span>
+                      ) : emp.restDay ? (
+                        <span className="text-[#17233D] font-medium text-[11px]">
+                          {emp.restDay}
                         </span>
                       ) : (
                         <span className="text-slate-300">—</span>

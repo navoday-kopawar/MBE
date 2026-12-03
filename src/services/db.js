@@ -2,9 +2,9 @@ import { INITIAL_EMPLOYEES } from '../data/initialEmployees';
 import { INITIAL_LOCATIONS, LOCATION_GROUPS } from '../data/initialLocations';
 
 const DB_NAME = 'mbe_workforce_db';
-// Bump version to 3 to trigger onupgradeneeded migration:
-// re-seeds employees with the latest 77-employee master list and updated Stable statuses.
-const DB_VERSION = 3;
+// Bump version to 4 to trigger onupgradeneeded migration:
+// re-seeds employees with 80 MBE (updated Rest Days + 3 new) + 75 THRIVENI = 155 total.
+const DB_VERSION = 4;
 
 let dbInstance = null;
 
@@ -28,14 +28,13 @@ export const openDB = () => {
       const db = event.target.result;
       const oldVersion = event.oldVersion; // 0 = brand-new, 1 = previous version
 
-      // ── Version 3 migration: clear & re-seed employees with latest master list ──
-      // This runs for both upgrades (oldVersion 1/2 -> 3).
-      if (oldVersion < 3 && db.objectStoreNames.contains('employees')) {
+      // ── Version 4 migration: clear & re-seed employees with 80 MBE + 75 THRIVENI ──
+      if (oldVersion < 4 && db.objectStoreNames.contains('employees')) {
         const tx = event.target.transaction;
         const empStore = tx.objectStore('employees');
         empStore.clear();
         INITIAL_EMPLOYEES.forEach((emp) => empStore.put(emp));
-        console.log('DB v3 migration: employee store cleared and re-seeded with 77 employees.');
+        console.log('DB v4 migration: employee store cleared and re-seeded with 155 employees.');
       }
 
       // 1. Employees store (created on first install, i.e. oldVersion === 0)
