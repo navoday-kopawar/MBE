@@ -21,16 +21,28 @@ export const Dashboard = () => {
 
   const totalActive = activeEmployees.length;
 
-  const { maleCount, femaleCount, stableCount } = useMemo(() => {
+  const { maleCount, femaleCount, stableCount, companyCounts } = useMemo(() => {
     let male = 0;
     let female = 0;
     let stable = 0;
+    let mbe = 0;
+    let lloyds = 0;
+    let thriveni = 0;
     for (const emp of activeEmployees) {
       if (emp.gender === 'M') male += 1;
       else if (emp.gender === 'F') female += 1;
       if (emp.stable) stable += 1;
+      const comp = (emp.company || 'MBE').trim().toUpperCase();
+      if (comp === 'MBE') mbe += 1;
+      else if (comp === 'LLOYDS') lloyds += 1;
+      else if (comp === 'THRIVENI') thriveni += 1;
     }
-    return { maleCount: male, femaleCount: female, stableCount: stable };
+    return {
+      maleCount: male,
+      femaleCount: female,
+      stableCount: stable,
+      companyCounts: { mbe, lloyds, thriveni },
+    };
   }, [activeEmployees]);
 
   // Calculate Rest count:
@@ -57,7 +69,7 @@ export const Dashboard = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16">
       {/* Top Banner / Corporate Header */}
-      <div className="bg-white rounded-xl border border-[#D8E0EF] p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-[#D8E0EF] p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[10px] font-bold text-[#002671] uppercase tracking-wider mb-0.5">
             <span>Workforce Management Dashboard</span>
@@ -72,6 +84,30 @@ export const Dashboard = () => {
             <strong className="text-[#17233D]">{formatDisplayDate(selectedDate)}</strong> ({getWeekday(selectedDate)},{' '}
             {getWeekdayHindi(selectedDate)})
           </p>
+        </div>
+
+        {/* Compact Staff Summary & Company-Wise Capsules */}
+        <div className="flex flex-col sm:items-end gap-2">
+          <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 bg-[#F4F7FC] border border-[#D8E0EF] rounded-lg px-3 py-1.5 text-xs font-bold text-[#17233D]">
+            <span className="text-[#002671] font-extrabold">{totalActive} Staff</span>
+            <span className="text-slate-300">|</span>
+            <span className="text-blue-700">Male: {maleCount}</span>
+            <span className="text-slate-300">|</span>
+            <span className="text-pink-700">Female: {femaleCount}</span>
+            <span className="text-slate-300">|</span>
+            <span className="text-amber-800">Stable: {stableCount}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-[#002671] bg-[#EAF0FA] border border-[#D8E0EF] px-2.5 py-0.5 rounded-full">
+              MBE: {companyCounts.mbe}
+            </span>
+            <span className="text-[11px] font-bold text-[#17233D] bg-[#FAFBFD] border border-[#D8E0EF] px-2.5 py-0.5 rounded-full">
+              LLOYDS: {companyCounts.lloyds}
+            </span>
+            <span className="text-[11px] font-bold text-[#17233D] bg-[#FAFBFD] border border-[#D8E0EF] px-2.5 py-0.5 rounded-full">
+              THRIVENI: {companyCounts.thriveni}
+            </span>
+          </div>
         </div>
       </div>
 
