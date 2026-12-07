@@ -47,6 +47,12 @@ export const Sidebar = ({ activeTab, setActiveTab }) => {
       highlight: true,
     },
     {
+      id: 'employment-details',
+      label: 'Employment Details',
+      icon: FileSpreadsheet,
+      badge: null,
+    },
+    {
       id: 'employees',
       label: 'Employees',
       icon: Users,

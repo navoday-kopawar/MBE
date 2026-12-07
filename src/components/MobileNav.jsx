@@ -11,6 +11,7 @@ import {
   History,
   Settings,
   AlertTriangle,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useWorkforce } from '../context/WorkforceContext';
 
@@ -107,7 +108,8 @@ export const MobileNav = ({ activeTab, setActiveTab }) => {
                   { id: 'attendance', label: 'Attendance', icon: UserCheck },
                   { id: 'allocation', label: 'Location Allocation', icon: MapPin },
                   { id: 'register', label: 'Daily Register (Physical Sheet)', icon: BookOpen },
-                  { id: 'employees', label: 'Employees Database (169)', icon: Users },
+                  { id: 'employment-details', label: 'Employment Details', icon: FileSpreadsheet },
+                  { id: 'employees', label: 'Employees Database', icon: Users },
                   { id: 'locations', label: 'Working Locations (22)', icon: Building2 },
                   { id: 'history', label: 'Daily History & Archives', icon: History },
                   { id: 'settings', label: 'Settings & Data Backup', icon: Settings },

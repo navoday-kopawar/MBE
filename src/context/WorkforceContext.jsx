@@ -4,11 +4,13 @@ import {
   getAll,
   getById,
   putItem,
+  deleteItem,
   clearStore,
   exportFullDatabaseJSON,
   restoreFullDatabaseJSON,
 } from '../services/db';
 import { getTodayDateString, getPreviousDateString } from '../utils/dateUtils';
+import { isExcludedFromDeployment, resolveDefaultLocationId } from '../utils/deploymentUtils';
 import { INITIAL_EMPLOYEES } from '../data/initialEmployees';
 import { INITIAL_LOCATIONS, LOCATION_GROUPS } from '../data/initialLocations';
 
@@ -117,10 +119,15 @@ export const WorkforceProvider = ({ children }) => {
     return ids;
   }, [allocations]);
 
-  // Derived Unassigned Employees (Only PRESENT employees who are not yet allocated)
+  // Derived Deployable Present Employees (excludes restricted designations/categories)
+  const deployablePresentEmployees = useMemo(() => {
+    return presentEmployees.filter((e) => !isExcludedFromDeployment(e));
+  }, [presentEmployees]);
+
+  // Derived Unassigned Employees (Only deployable PRESENT employees not yet allocated, in master sequence)
   const unassignedEmployees = useMemo(() => {
-    return presentEmployees.filter((e) => !allocatedEmployeeIds.has(e.id));
-  }, [presentEmployees, allocatedEmployeeIds]);
+    return deployablePresentEmployees.filter((e) => !allocatedEmployeeIds.has(e.id));
+  }, [deployablePresentEmployees, allocatedEmployeeIds]);
 
   // Map employee ID to employee object
   const employeeMap = useMemo(() => {
@@ -150,55 +157,124 @@ export const WorkforceProvider = ({ children }) => {
     });
   }, [activeEmployees]);
 
+  // Build automatic default-location allocations for present, non-excluded employees
+  const buildDefaultAllocations = useCallback(
+    (baseAllocations, currentAttendance) => {
+      const next = {};
+      const alreadyAssigned = new Set();
+
+      // 1. Preserve valid existing allocations (present, non-excluded, matching gender column)
+      Object.keys(baseAllocations || {}).forEach((locId) => {
+        const loc = baseAllocations[locId];
+        if (!loc) return;
+        const validCol1 = (loc.col1 || []).filter((id) => {
+          const emp = employeeMap.get(id);
+          if (!emp || currentAttendance[id] !== 'present' || isExcludedFromDeployment(emp) || emp.gender === 'F') {
+            return false;
+          }
+          if (alreadyAssigned.has(id)) return false;
+          alreadyAssigned.add(id);
+          return true;
+        });
+        const validCol2 = (loc.col2 || []).filter((id) => {
+          const emp = employeeMap.get(id);
+          if (!emp || currentAttendance[id] !== 'present' || isExcludedFromDeployment(emp) || emp.gender !== 'F') {
+            return false;
+          }
+          if (alreadyAssigned.has(id)) return false;
+          alreadyAssigned.add(id);
+          return true;
+        });
+        if (validCol1.length > 0 || validCol2.length > 0) {
+          next[locId] = { col1: validCol1, col2: validCol2 };
+        }
+      });
+
+      // 2. Auto-place remaining present, non-excluded employees by defaultLocation in master sequence
+      activeEmployees.forEach((emp) => {
+        if (currentAttendance[emp.id] !== 'present') return;
+        if (isExcludedFromDeployment(emp)) return;
+        if (alreadyAssigned.has(emp.id)) return;
+
+        const targetLocId = resolveDefaultLocationId(emp.defaultLocation);
+        if (!targetLocId) return; // Keep in unassigned list for manual allocation
+
+        if (!next[targetLocId]) {
+          next[targetLocId] = { col1: [], col2: [] };
+        }
+        if (emp.gender === 'F') {
+          next[targetLocId].col2.push(emp.id);
+        } else {
+          next[targetLocId].col1.push(emp.id);
+        }
+        alreadyAssigned.add(emp.id);
+      });
+
+      return next;
+    },
+    [activeEmployees, employeeMap]
+  );
+
   const saveAttendance = useCallback(async () => {
-    // If saving absent status for an already allocated employee, cleanup their allocation
-    const newAllocations = { ...allocations };
-    let allocationsChanged = false;
+    // Auto-allocate present, non-excluded employees to their default working locations
+    // (preserving any existing valid manual assignments and excluding absent/rest/excluded staff)
+    const nextAllocations = buildDefaultAllocations(allocations, attendance);
 
-    Object.keys(newAllocations).forEach((locId) => {
-      const loc = newAllocations[locId];
-      if (!loc) return;
-      const nextCol1 = (loc.col1 || []).filter((id) => attendance[id] === 'present');
-      const nextCol2 = (loc.col2 || []).filter((id) => attendance[id] === 'present');
-      if (nextCol1.length !== (loc.col1 || []).length || nextCol2.length !== (loc.col2 || []).length) {
-        allocationsChanged = true;
-        newAllocations[locId] = { col1: nextCol1, col2: nextCol2 };
-      }
-    });
-
-    // Save to IndexedDB
+    // Save attendance & synced allocations to IndexedDB
     await putItem('attendance', {
       date: selectedDate,
       records: attendance,
       updatedAt: new Date().toISOString(),
     });
 
-    if (allocationsChanged) {
-      setAllocations(newAllocations);
-      await putItem('allocations', {
-        date: selectedDate,
-        assignments: newAllocations,
-        updatedAt: new Date().toISOString(),
-      });
-    }
+    setAllocations(nextAllocations);
+    await putItem('allocations', {
+      date: selectedDate,
+      assignments: nextAllocations,
+      updatedAt: new Date().toISOString(),
+    });
 
     setIsAttendanceSaved(true);
-  }, [selectedDate, attendance, allocations]);
+  }, [selectedDate, attendance, allocations, buildDefaultAllocations]);
 
   const unlockAttendance = useCallback(() => {
     setIsAttendanceSaved(false);
   }, []);
 
+  // Reset attendance & allocations ONLY for the currently selected date
+  const resetAttendance = useCallback(async () => {
+    setAttendance({});
+    setIsAttendanceSaved(false);
+    setAllocations({});
+    await Promise.all([
+      deleteItem('attendance', selectedDate),
+      deleteItem('allocations', selectedDate),
+    ]);
+  }, [selectedDate]);
+
   // ----------------------------------------------------------------------
   // ALLOCATION ACTIONS
   // ----------------------------------------------------------------------
 
-  // Allocate or Reassign an employee to a location and column
+  // Allocate or Reassign an employee to a location and column (enforcing gender column & exclusion rules)
   const allocateEmployee = useCallback(async (empId, targetLocationId, targetColumn = 'col1') => {
-    // Business Rule: Only present employees can be allocated
+    // Business Rule: Only present, non-excluded employees can be allocated
     if (attendance[empId] !== 'present') {
       console.warn(`Cannot allocate absent or unmarked employee ${empId}`);
-      return false;
+      return { ok: false, reason: 'Only Present employees can be allocated.' };
+    }
+
+    const emp = employeeMap.get(empId);
+    if (!emp || isExcludedFromDeployment(emp)) {
+      return { ok: false, reason: 'This designation is excluded from working-location deployment.' };
+    }
+
+    // Enforce Column 1 = Male, Column 2 = Female
+    if (emp.gender === 'F' && targetColumn !== 'col2') {
+      return { ok: false, reason: `${emp.name} is Female and can only be placed in Column 2 (Female).` };
+    }
+    if (emp.gender !== 'F' && targetColumn === 'col2') {
+      return { ok: false, reason: `${emp.name} is Male and can only be placed in Column 1 (Male).` };
     }
 
     setAllocations((prev) => {
@@ -231,8 +307,8 @@ export const WorkforceProvider = ({ children }) => {
       return next;
     });
 
-    return true;
-  }, [attendance, selectedDate]);
+    return { ok: true };
+  }, [attendance, employeeMap, selectedDate]);
 
   // Move employee between Column 1 and Column 2 of the SAME location
   const moveEmployeeColumn = useCallback(async (empId, locationId, targetColumn) => {
@@ -296,13 +372,24 @@ export const WorkforceProvider = ({ children }) => {
     const prevAssignments = prevAllocRecord.assignments;
     const copiedAssignments = {};
 
-    // Filter to only employees who are currently marked PRESENT today
+    // Filter to only employees who are currently marked PRESENT today & not excluded
+    const seen = new Set();
     Object.keys(prevAssignments).forEach((locId) => {
       const loc = prevAssignments[locId];
       if (!loc) return;
 
-      const validCol1 = (loc.col1 || []).filter((id) => attendance[id] === 'present');
-      const validCol2 = (loc.col2 || []).filter((id) => attendance[id] === 'present');
+      const validCol1 = (loc.col1 || []).filter((id) => {
+        const emp = employeeMap.get(id);
+        if (!emp || attendance[id] !== 'present' || isExcludedFromDeployment(emp) || emp.gender === 'F' || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      const validCol2 = (loc.col2 || []).filter((id) => {
+        const emp = employeeMap.get(id);
+        if (!emp || attendance[id] !== 'present' || isExcludedFromDeployment(emp) || emp.gender !== 'F' || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
 
       copiedAssignments[locId] = {
         col1: validCol1,
@@ -319,7 +406,19 @@ export const WorkforceProvider = ({ children }) => {
     });
 
     return true;
-  }, [selectedDate, attendance]);
+  }, [selectedDate, attendance, employeeMap]);
+
+  // Re-apply automatic default working location allocation for present non-excluded staff
+  const autoAllocateDefaults = useCallback(async () => {
+    const nextAllocations = buildDefaultAllocations({}, attendance);
+    setAllocations(nextAllocations);
+    await putItem('allocations', {
+      date: selectedDate,
+      assignments: nextAllocations,
+      updatedAt: new Date().toISOString(),
+    });
+    return true;
+  }, [buildDefaultAllocations, attendance, selectedDate]);
 
   // ----------------------------------------------------------------------
   // EMPLOYEE MANAGEMENT ACTIONS
@@ -457,6 +556,7 @@ export const WorkforceProvider = ({ children }) => {
 
     // Statistics
     presentEmployees,
+    deployablePresentEmployees,
     absentEmployees,
     attendancePercentage,
     allocatedEmployeeIds,
@@ -467,10 +567,12 @@ export const WorkforceProvider = ({ children }) => {
     markAllAttendance,
     saveAttendance,
     unlockAttendance,
+    resetAttendance,
     allocateEmployee,
     moveEmployeeColumn,
     deallocateEmployee,
     copyPreviousDayAllocation,
+    autoAllocateDefaults,
     addEmployee,
     updateEmployee,
     toggleEmployeeActive,

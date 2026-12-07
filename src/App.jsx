@@ -9,6 +9,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Attendance } from './pages/Attendance';
 import { Allocation } from './pages/Allocation';
 import { DailyRegister } from './pages/DailyRegister';
+import { EmploymentDetails } from './pages/EmploymentDetails';
 import { Employees } from './pages/Employees';
 import { Locations } from './pages/Locations';
 import { DailyHistory } from './pages/DailyHistory';
@@ -23,7 +24,7 @@ const AppContent = () => {
       <div className="min-h-screen bg-[#F4F7FC] flex flex-col items-center justify-center p-4">
         <div className="bg-white p-8 rounded-2xl border border-[#D8E0EF] shadow-lg text-center space-y-4 max-w-sm w-full">
           <img
-            src="./assets/mbe-symbol.png"
+            src="./assets/mbe-symbol.jpeg"
             alt="MBE"
             className="w-16 h-16 mx-auto object-contain animate-pulse"
           />
@@ -53,6 +54,8 @@ const AppContent = () => {
         return <Allocation setActiveTab={setActiveTab} />;
       case 'register':
         return <DailyRegister setActiveTab={setActiveTab} />;
+      case 'employment-details':
+        return <EmploymentDetails />;
       case 'employees':
         return <Employees />;
       case 'locations':

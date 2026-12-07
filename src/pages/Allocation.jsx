@@ -71,11 +71,12 @@ export const Allocation = ({ setActiveTab }) => {
     locations,
     allocations,
     unassignedEmployees,
-    presentEmployees,
+    deployablePresentEmployees,
     isAttendanceSaved,
     allocateEmployee,
     deallocateEmployee,
     copyPreviousDayAllocation,
+    autoAllocateDefaults,
     employeeMap,
   } = useWorkforce();
 
@@ -125,13 +126,17 @@ export const Allocation = ({ setActiveTab }) => {
     }
   };
 
-  const handleDropCell = (e, locationId, column) => {
+  const handleDropCell = async (e, locationId, column) => {
     e.preventDefault();
     setDragOverCell(null);
     setIsDraggingEmpId(null);
     const empId = e.dataTransfer.getData('text/plain');
     if (empId) {
-      allocateEmployee(empId, locationId, column);
+      const res = await allocateEmployee(empId, locationId, column);
+      if (res && !res.ok && res.reason) {
+        setCopyStatusMsg({ type: 'error', text: res.reason });
+        setTimeout(() => setCopyStatusMsg(null), 3500);
+      }
     }
   };
 
@@ -213,6 +218,18 @@ export const Allocation = ({ setActiveTab }) => {
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
           <button
+            onClick={async () => {
+              await autoAllocateDefaults();
+              setCopyStatusMsg({ type: 'success', text: 'Automatically placed present staff into their default working locations!' });
+              setTimeout(() => setCopyStatusMsg(null), 3500);
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8E0EF] bg-[#EAF0FA] text-xs font-bold text-[#002671] hover:bg-blue-100 transition-colors shadow-2xs"
+            title="Auto-assign present staff by their saved default working location"
+          >
+            <Users className="w-3.5 h-3.5 text-[#002671]" />
+            <span>Auto-Allocate Defaults</span>
+          </button>
+          <button
             onClick={handleCopyPrevDay}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D8E0EF] bg-white text-xs font-bold text-[#002671] hover:bg-[#EAF0FA] transition-colors shadow-2xs"
             title="Copy previous day allocation for currently present employees"
@@ -265,7 +282,7 @@ export const Allocation = ({ setActiveTab }) => {
                   Available Present Staff
                 </h3>
                 <span className="text-[11px] text-[#667085]">
-                  {unassignedEmployees.length} unassigned of {presentEmployees.length} present
+                  {unassignedEmployees.length} unassigned of {deployablePresentEmployees.length} deployable
                 </span>
               </div>
               <span
@@ -384,7 +401,7 @@ export const Allocation = ({ setActiveTab }) => {
             {/* Instruction banner for drag and drop */}
             <div className="mb-3 px-3 py-1.5 bg-[#EAF0FA] border border-[#D8E0EF] rounded-md text-[11px] text-[#002671] flex items-center justify-between">
               <span>
-                👉 <strong>Drag & Drop staff</strong> into any row or column. Reassign by dragging between locations or click <strong>⇄</strong> to switch columns.
+                👉 <strong>Drag & Drop staff</strong> into any working location (<strong>Male → Column 1</strong>, <strong>Female → Column 2</strong>).
               </span>
             </div>
 
@@ -400,16 +417,16 @@ export const Allocation = ({ setActiveTab }) => {
                       Working Location
                     </th>
                     <th
-                      className="register-header-cell text-left bg-slate-100"
-                      style={{ width: '46%' }}
+                      className="register-header-cell text-left bg-blue-50/70 text-[#002671]"
+                      style={{ width: '40%' }}
                     >
-                      {/* Blank Column 2 Heading as per specification */}
+                      Column 1 – Male
                     </th>
                     <th
-                      className="register-header-cell text-left bg-slate-100"
-                      style={{ width: '30%' }}
+                      className="register-header-cell text-left bg-pink-50/70 text-pink-900"
+                      style={{ width: '36%' }}
                     >
-                      {/* Blank Column 3 Heading as per specification */}
+                      Column 2 – Female
                     </th>
                   </tr>
                 </thead>
@@ -478,7 +495,7 @@ export const Allocation = ({ setActiveTab }) => {
                                       draggable
                                       onDragStart={(e) => handleDragStart(e, empId)}
                                       onDragEnd={handleDragEnd}
-                                      className={`inline-flex items-center gap-1 bg-white border border-slate-300 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all ${
+                                      className={`inline-flex items-center gap-1 bg-white border border-slate-300 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all whitespace-nowrap ${
                                         isBeingDragged ? 'opacity-40 border-dashed border-[#002671]' : ''
                                       }`}
                                       title="Drag to reassign to another row or column"
@@ -548,7 +565,7 @@ export const Allocation = ({ setActiveTab }) => {
                                       draggable
                                       onDragStart={(e) => handleDragStart(e, empId)}
                                       onDragEnd={handleDragEnd}
-                                      className={`inline-flex items-center gap-1 bg-white border border-slate-300 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all ${
+                                      className={`inline-flex items-center gap-1 bg-white border border-slate-300 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs hover:border-[#002671] cursor-grab active:cursor-grabbing transition-all whitespace-nowrap ${
                                         isBeingDragged ? 'opacity-40 border-dashed border-[#002671]' : ''
                                       }`}
                                       title="Drag to reassign to another row or column"
@@ -622,24 +639,27 @@ export const Allocation = ({ setActiveTab }) => {
                     <span className="font-bold text-[#17233D]">{getRegisterLocationLabel(loc)}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={() => {
-                        allocateEmployee(selectedEmpForAssignment.id, loc.id, 'col1');
-                        setSelectedEmpForAssignment(null);
-                      }}
-                      className="px-2.5 py-1 bg-[#002671] text-white font-bold rounded-sm text-[11px] hover:bg-blue-900"
-                    >
-                      Col 1
-                    </button>
-                    <button
-                      onClick={() => {
-                        allocateEmployee(selectedEmpForAssignment.id, loc.id, 'col2');
-                        setSelectedEmpForAssignment(null);
-                      }}
-                      className="px-2.5 py-1 bg-[#F04424] text-white font-bold rounded-sm text-[11px] hover:bg-red-700"
-                    >
-                      Col 2
-                    </button>
+                    {selectedEmpForAssignment.gender !== 'F' ? (
+                      <button
+                        onClick={() => {
+                          allocateEmployee(selectedEmpForAssignment.id, loc.id, 'col1');
+                          setSelectedEmpForAssignment(null);
+                        }}
+                        className="px-2.5 py-1 bg-[#002671] text-white font-bold rounded-sm text-[11px] hover:bg-blue-900"
+                      >
+                        Assign (Male)
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          allocateEmployee(selectedEmpForAssignment.id, loc.id, 'col2');
+                          setSelectedEmpForAssignment(null);
+                        }}
+                        className="px-2.5 py-1 bg-pink-700 text-white font-bold rounded-sm text-[11px] hover:bg-pink-800"
+                      >
+                        Assign (Female)
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -671,12 +691,18 @@ export const Allocation = ({ setActiveTab }) => {
             </div>
 
             <div className="p-3 overflow-y-auto divide-y divide-slate-100 text-xs">
-              {unassignedEmployees.length === 0 ? (
-                <div className="text-center py-6 text-slate-500">
-                  No unassigned present staff available
-                </div>
-              ) : (
-                unassignedEmployees.map((emp) => (
+              {(() => {
+                const matchingGenderStaff = unassignedEmployees.filter((emp) =>
+                  quickAddModal.column === 'col2' ? emp.gender === 'F' : emp.gender !== 'F'
+                );
+                if (matchingGenderStaff.length === 0) {
+                  return (
+                    <div className="text-center py-6 text-slate-500">
+                      No unassigned {quickAddModal.column === 'col2' ? 'female' : 'male'} staff available
+                    </div>
+                  );
+                }
+                return matchingGenderStaff.map((emp) => (
                   <button
                     key={emp.id}
                     onClick={() => {
@@ -693,8 +719,8 @@ export const Allocation = ({ setActiveTab }) => {
                     </div>
                     <span className="text-[11px] font-bold text-[#002671]">+ Add</span>
                   </button>
-                ))
-              )}
+                ));
+              })()}
             </div>
           </div>
         </div>

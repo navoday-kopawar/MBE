@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Check,
   X,
+  RotateCcw,
+  Coffee,
 } from 'lucide-react';
 import { useWorkforce } from '../context/WorkforceContext';
 import { formatDisplayDate, getWeekday } from '../utils/dateUtils';
@@ -28,6 +30,7 @@ export const Attendance = ({ setActiveTab }) => {
     markAllAttendance,
     saveAttendance,
     unlockAttendance,
+    resetAttendance,
     allocatedEmployeeIds,
     presentEmployees,
     absentEmployees,
@@ -99,14 +102,17 @@ export const Attendance = ({ setActiveTab }) => {
     if (isAttendanceSaved) return;
 
     const isAllocated = allocatedEmployeeIds.has(empId);
-    if (isAllocated && nextStatus === 'absent') {
+    if (isAllocated && (nextStatus === 'absent' || nextStatus === 'rest')) {
       const emp = activeEmployees.find((e) => e.id === empId);
+      const label = nextStatus === 'rest' ? 'Rest' : 'Absent';
       setConfirmModal({
+        title: 'Confirm Status Change',
+        confirmLabel: `Confirm Mark ${label}`,
         empId,
         empName: emp?.name || empId,
-        message: `Employee ${emp?.name} (${empId}) is currently allocated to a working location. Marking them Absent will remove them from today's allocation. Are you sure?`,
+        message: `Employee ${emp?.name} (${empId}) is currently allocated to a working location. Marking them ${label} will remove them from today's allocation. Are you sure?`,
         onConfirm: () => {
-          markAttendance(empId, 'absent');
+          markAttendance(empId, nextStatus);
           setConfirmModal(null);
         },
       });
@@ -114,6 +120,18 @@ export const Attendance = ({ setActiveTab }) => {
     }
 
     markAttendance(empId, nextStatus);
+  };
+
+  const handleRequestReset = () => {
+    setConfirmModal({
+      title: 'Reset Attendance Markings',
+      confirmLabel: 'Confirm Reset',
+      message: `Reset all attendance markings for ${formatDisplayDate(selectedDate)}? Employees will be restored to their unmarked state for this date. Employee records, designations, gender details, default locations, and other dates' attendance will not be affected.`,
+      onConfirm: async () => {
+        await resetAttendance();
+        setConfirmModal(null);
+      },
+    });
   };
 
   const handleSave = async () => {
@@ -289,25 +307,36 @@ export const Attendance = ({ setActiveTab }) => {
             ))}
           </div>
 
-          {/* Bulk Buttons (Only when unlocked) */}
-          {!isAttendanceSaved && (
-            <div className="flex items-center gap-1.5 pl-2 border-l border-[#D8E0EF]">
-              <button
-                onClick={() => markAllAttendance('present')}
-                className="px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold hover:bg-emerald-100 transition-colors"
-                title="Mark all active employees present"
-              >
-                Mark All Present
-              </button>
-              <button
-                onClick={() => markAllAttendance('absent')}
-                className="px-2.5 py-1.5 rounded-md bg-red-50 border border-red-300 text-red-800 font-bold hover:bg-red-100 transition-colors"
-                title="Mark all active employees absent"
-              >
-                Mark All Absent
-              </button>
-            </div>
-          )}
+          {/* Bulk Buttons (Mark All Present | Mark All Absent | Reset) */}
+          <div className="flex items-center gap-1.5 pl-2 border-l border-[#D8E0EF]">
+            {!isAttendanceSaved && (
+              <>
+                <button
+                  onClick={() => markAllAttendance('present')}
+                  className="px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold hover:bg-emerald-100 transition-colors"
+                  title="Mark all active employees present"
+                >
+                  Mark All Present
+                </button>
+                <button
+                  onClick={() => markAllAttendance('absent')}
+                  className="px-2.5 py-1.5 rounded-md bg-red-50 border border-red-300 text-red-800 font-bold hover:bg-red-100 transition-colors"
+                  title="Mark all active employees absent"
+                >
+                  Mark All Absent
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={handleRequestReset}
+              className="px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-300 text-slate-700 font-bold hover:bg-slate-200 transition-colors inline-flex items-center gap-1"
+              title="Reset attendance markings for this date"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -420,6 +449,18 @@ export const Attendance = ({ setActiveTab }) => {
                               <X className="w-3.5 h-3.5" />
                               <span>Absent</span>
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAttendance(emp.id, 'rest')}
+                              className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 ${
+                                status === 'rest'
+                                  ? 'bg-amber-600 text-white shadow-xs'
+                                  : 'text-slate-600 hover:text-amber-700 hover:bg-amber-50'
+                              }`}
+                            >
+                              <Coffee className="w-3.5 h-3.5" />
+                              <span>Rest</span>
+                            </button>
                           </div>
                         )}
                       </td>
@@ -438,7 +479,9 @@ export const Attendance = ({ setActiveTab }) => {
           <div className="bg-white rounded-xl max-w-md w-full p-5 shadow-2xl border border-[#D8E0EF]">
             <div className="flex items-center gap-3 text-[#F04424] mb-3">
               <AlertCircle className="w-6 h-6" />
-              <h3 className="text-base font-bold text-[#17233D]">Confirm Status Change</h3>
+              <h3 className="text-base font-bold text-[#17233D]">
+                {confirmModal.title || 'Confirm Status Change'}
+              </h3>
             </div>
             <p className="text-xs text-[#667085] leading-relaxed mb-5">
               {confirmModal.message}
@@ -454,7 +497,7 @@ export const Attendance = ({ setActiveTab }) => {
                 onClick={confirmModal.onConfirm}
                 className="px-4 py-2 rounded-lg bg-[#F04424] text-xs font-bold text-white hover:bg-red-700 shadow-xs"
               >
-                Confirm Mark Absent
+                {confirmModal.confirmLabel || 'Confirm Mark Absent'}
               </button>
             </div>
           </div>
