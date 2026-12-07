@@ -212,6 +212,9 @@ export const Dashboard = () => {
                 <th className="py-3 px-4 border-r border-[#1a3a8a]">
                   Designation
                 </th>
+                <th className="py-3 px-4 border-r border-[#1a3a8a]">
+                  Default Location
+                </th>
                 <th className="py-3 px-4 text-center">
                   Rest
                 </th>
@@ -283,6 +286,11 @@ export const Dashboard = () => {
                     {/* Designation (HK shortcut) */}
                     <td className="py-2.5 px-4 text-[#667085] border-r border-[#EAF0FA] whitespace-nowrap">
                       {formattedDesignation}
+                    </td>
+
+                    {/* Default Location */}
+                    <td className="py-2.5 px-4 text-[#667085] border-r border-[#EAF0FA] whitespace-nowrap">
+                      {emp.defaultLocation || '—'}
                     </td>
 
                     {/* Rest (Weekly Rest Day + Daily Rest indicator) */}
