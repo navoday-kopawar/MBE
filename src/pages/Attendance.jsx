@@ -14,7 +14,6 @@ import {
   Check,
   X,
   RotateCcw,
-  Coffee,
 } from 'lucide-react';
 import { useWorkforce } from '../context/WorkforceContext';
 import { formatDisplayDate, getWeekday } from '../utils/dateUtils';
@@ -79,6 +78,9 @@ export const Attendance = ({ setActiveTab }) => {
     activeEmployees.forEach((emp, idx) => map.set(emp.id, idx + 1));
     return map;
   }, [activeEmployees]);
+
+  // Selected date weekday for weekly off highlighting
+  const selectedWeekday = useMemo(() => getWeekday(selectedDate).toLowerCase(), [selectedDate]);
 
   // Filtered employees list
   const filteredEmployees = useMemo(() => {
@@ -378,11 +380,20 @@ export const Attendance = ({ setActiveTab }) => {
                       ? 'bg-emerald-50'
                       : '';
 
+                  const isMbeStable =
+                    (emp.company || 'MBE').toUpperCase() === 'MBE' && Boolean(emp.stable);
+                  const isWeeklyOffToday =
+                    Boolean(emp.restDay) &&
+                    emp.restDay.trim().toLowerCase() === selectedWeekday;
+                  const isWeeklyOffFaded = isWeeklyOffToday && !isMbeStable;
+
                   return (
                     <tr
                       key={emp.id}
                       className={`hover:bg-[#F4F7FC] transition-colors ${
-                        status === 'present'
+                        isWeeklyOffFaded
+                          ? 'opacity-55 bg-slate-100/80'
+                          : status === 'present'
                           ? 'bg-emerald-50/20'
                           : status === 'absent'
                           ? 'bg-red-50/20'
@@ -448,18 +459,6 @@ export const Attendance = ({ setActiveTab }) => {
                             >
                               <X className="w-3.5 h-3.5" />
                               <span>Absent</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleAttendance(emp.id, 'rest')}
-                              className={`px-3 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1 ${
-                                status === 'rest'
-                                  ? 'bg-amber-600 text-white shadow-xs'
-                                  : 'text-slate-600 hover:text-amber-700 hover:bg-amber-50'
-                              }`}
-                            >
-                              <Coffee className="w-3.5 h-3.5" />
-                              <span>Rest</span>
                             </button>
                           </div>
                         )}
