@@ -35,10 +35,11 @@ export const isExcludedFromDeployment = (emp) => {
 };
 
 /**
- * Maps an employee's defaultLocation string to one of the 22 working location IDs (loc-01..loc-22).
+ * Maps an employee's defaultLocation string to one of the working location IDs.
+ * Checks canonical loc-01..loc-22 aliases first, then dynamically matches against locationsList.
  * Returns null when the employee has no assignable working location (e.g. 'Other', 'Not Defined', 'Not Assigned').
  */
-export const resolveDefaultLocationId = (defaultLocation) => {
+export const resolveDefaultLocationId = (defaultLocation, locationsList = []) => {
   if (!defaultLocation) return null;
   const norm = defaultLocation.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -79,6 +80,15 @@ export const resolveDefaultLocationId = (defaultLocation) => {
   if (norm === 'garden') return 'loc-20';
   if (norm === 'general t & b' || norm === 'general t & w') return 'loc-21';
   if (norm === 'outside work' || norm === 'outer area') return 'loc-22';
+
+  if (Array.isArray(locationsList) && locationsList.length > 0) {
+    const matched = locationsList.find((loc) => {
+      const d = (loc.displayName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const n = (loc.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      return d === norm || n === norm;
+    });
+    if (matched) return matched.id;
+  }
 
   return null;
 };

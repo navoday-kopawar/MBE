@@ -14,6 +14,17 @@ import { isExcludedFromDeployment, resolveDefaultLocationId } from '../utils/dep
 import { INITIAL_EMPLOYEES } from '../data/initialEmployees';
 import { INITIAL_LOCATIONS, LOCATION_GROUPS } from '../data/initialLocations';
 
+const sortEmployeesList = (list) => {
+  return [...list].sort((a, b) => {
+    const srA = Number.isFinite(Number(a.srNo)) ? Number(a.srNo) : null;
+    const srB = Number.isFinite(Number(b.srNo)) ? Number(b.srNo) : null;
+    if (srA !== null && srB !== null && srA !== srB) return srA - srB;
+    if (srA !== null && srB === null) return -1;
+    if (srA === null && srB !== null) return 1;
+    return a.id.localeCompare(b.id, undefined, { numeric: true });
+  });
+};
+
 const WorkforceContext = createContext(null);
 
 export const WorkforceProvider = ({ children }) => {
@@ -44,7 +55,7 @@ export const WorkforceProvider = ({ children }) => {
           getAll('locationGroups'),
         ]);
 
-        setEmployees(empData.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true })));
+        setEmployees(sortEmployeesList(empData));
         setLocations(locData.sort((a, b) => (a.order || 0) - (b.order || 0)));
         setLocationGroups(grpData.sort((a, b) => (a.order || 0) - (b.order || 0)));
       } catch (err) {
@@ -196,7 +207,7 @@ export const WorkforceProvider = ({ children }) => {
         if (isExcludedFromDeployment(emp)) return;
         if (alreadyAssigned.has(emp.id)) return;
 
-        const targetLocId = resolveDefaultLocationId(emp.defaultLocation);
+        const targetLocId = resolveDefaultLocationId(emp.defaultLocation, locations);
         if (!targetLocId) return; // Keep in unassigned list for manual allocation
 
         if (!next[targetLocId]) {
@@ -212,7 +223,7 @@ export const WorkforceProvider = ({ children }) => {
 
       return next;
     },
-    [activeEmployees, employeeMap]
+    [activeEmployees, employeeMap, locations]
   );
 
   const saveAttendance = useCallback(async () => {
@@ -424,8 +435,10 @@ export const WorkforceProvider = ({ children }) => {
   // EMPLOYEE MANAGEMENT ACTIONS
   // ----------------------------------------------------------------------
 
-  const addEmployee = useCallback(async (name) => {
-    if (!name || !name.trim()) return;
+  const addEmployee = useCallback(async (empInput) => {
+    const isString = typeof empInput === 'string';
+    const rawName = isString ? empInput : empInput?.name;
+    if (!rawName || !rawName.trim()) return;
 
     // Generate next EMP id
     const currentMaxNum = employees.reduce((max, e) => {
@@ -438,16 +451,31 @@ export const WorkforceProvider = ({ children }) => {
     }, 0);
 
     const nextId = `EMP${String(currentMaxNum + 1).padStart(3, '0')}`;
+    const data = isString ? {} : empInput;
+    const parsedSrNo =
+      data.srNo !== undefined && data.srNo !== '' && !Number.isNaN(Number(data.srNo))
+        ? Number(data.srNo)
+        : undefined;
+
     const newEmp = {
       id: nextId,
-      name: name.trim(),
-      active: true,
-      sourceList: 'custom',
+      name: rawName.trim(),
+      tableName: (data.tableName || '').trim() || undefined,
+      srNo: parsedSrNo,
+      company: (data.company || 'MBE').trim(),
+      category: (data.category || data.tableName || data.designation || '').trim() || undefined,
+      designation: (data.designation || '').trim() || undefined,
+      gender: data.gender || 'M',
+      defaultLocation: (data.defaultLocation || '').trim() || 'Not Defined',
+      restDay: (data.restDay || '').trim() || 'Day Not Provided',
+      stable: Boolean(data.stable),
+      active: data.active !== false,
+      sourceList: isString ? 'custom' : data.sourceList || 'custom',
       createdAt: new Date().toISOString(),
     };
 
     await putItem('employees', newEmp);
-    setEmployees((prev) => [...prev, newEmp]);
+    setEmployees((prev) => sortEmployeesList([...prev, newEmp]));
     return newEmp;
   }, [employees]);
 
@@ -455,15 +483,35 @@ export const WorkforceProvider = ({ children }) => {
     const existing = employees.find((e) => e.id === id);
     if (!existing) return;
 
+    const normalizedUpdates = { ...updates };
+    if ('srNo' in normalizedUpdates) {
+      normalizedUpdates.srNo =
+        normalizedUpdates.srNo !== '' && normalizedUpdates.srNo !== null && !Number.isNaN(Number(normalizedUpdates.srNo))
+          ? Number(normalizedUpdates.srNo)
+          : undefined;
+    }
+
     const updated = {
       ...existing,
-      ...updates,
+      ...normalizedUpdates,
       updatedAt: new Date().toISOString(),
     };
 
     await putItem('employees', updated);
-    setEmployees((prev) => prev.map((e) => (e.id === id ? updated : e)));
+    setEmployees((prev) => sortEmployeesList(prev.map((e) => (e.id === id ? updated : e))));
   }, [employees]);
+
+  const deleteEmployee = useCallback(async (id) => {
+    await deleteItem('employees', id);
+    setEmployees((prev) => prev.filter((e) => e.id !== id));
+    setAttendance((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    deallocateEmployee(id);
+  }, [deallocateEmployee]);
 
   const toggleEmployeeActive = useCallback(async (id) => {
     const existing = employees.find((e) => e.id === id);
@@ -485,20 +533,21 @@ export const WorkforceProvider = ({ children }) => {
 
   const addLocation = useCallback(async (locData) => {
     const newId = `loc-${Date.now()}`;
+    const maxOrder = locations.reduce((m, l) => Math.max(m, l.order || 0), 0);
     const newLoc = {
       id: newId,
       name: locData.name,
       displayName: locData.displayName || locData.name,
       prefix: locData.prefix || '',
-      groupId: locData.groupId,
-      groupName: locData.groupName,
-      order: locations.length + 1,
+      groupId: locData.groupId || 'grp-oth-dept',
+      groupName: locData.groupName || 'Other Departments',
+      order: locData.order ? Number(locData.order) : maxOrder + 1,
       capacity: locData.capacity ? parseInt(locData.capacity, 10) : null,
       active: true,
     };
 
     await putItem('locations', newLoc);
-    setLocations((prev) => [...prev, newLoc]);
+    setLocations((prev) => [...prev, newLoc].sort((a, b) => (a.order || 0) - (b.order || 0)));
     return newLoc;
   }, [locations]);
 
@@ -509,12 +558,31 @@ export const WorkforceProvider = ({ children }) => {
     const updated = {
       ...existing,
       ...updates,
+      order: updates.order !== undefined ? Number(updates.order) : existing.order,
       capacity: updates.capacity !== undefined ? (updates.capacity ? parseInt(updates.capacity, 10) : null) : existing.capacity,
     };
 
     await putItem('locations', updated);
-    setLocations((prev) => prev.map((l) => (l.id === id ? updated : l)));
+    setLocations((prev) =>
+      prev.map((l) => (l.id === id ? updated : l)).sort((a, b) => (a.order || 0) - (b.order || 0))
+    );
   }, [locations]);
+
+  const deleteLocation = useCallback(async (id) => {
+    await deleteItem('locations', id);
+    setLocations((prev) => prev.filter((l) => l.id !== id));
+    setAllocations((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      putItem('allocations', {
+        date: selectedDate,
+        assignments: next,
+        updatedAt: new Date().toISOString(),
+      }).catch((e) => console.error('Save allocation error:', e));
+      return next;
+    });
+  }, [selectedDate]);
 
   // Reset database back to default factory 169 employees and 22 locations
   const resetDatabase = useCallback(async () => {
@@ -575,9 +643,11 @@ export const WorkforceProvider = ({ children }) => {
     autoAllocateDefaults,
     addEmployee,
     updateEmployee,
+    deleteEmployee,
     toggleEmployeeActive,
     addLocation,
     updateLocation,
+    deleteLocation,
     resetDatabase,
     loadDateData,
   };
